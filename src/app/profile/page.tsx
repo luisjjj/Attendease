@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -68,93 +69,95 @@ export default function ProfilePage() {
 
   return (
     <AppShell pageTitle="My Profile">
-      <div className="max-w-2xl mx-auto">
-        <Card>
-          <CardHeader className="text-center">
-            <Avatar className="w-24 h-24 mx-auto mb-4 border-4 border-primary shadow-lg">
-              <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="profile photo"/>
-              <AvatarFallback className="text-3xl">{getInitials(user.name)}</AvatarFallback>
-            </Avatar>
-            <CardTitle className="text-3xl">{user.name}</CardTitle>
-            <CardDescription className="flex items-center justify-center">
-              <Shield className="h-4 w-4 mr-1 text-muted-foreground" />
-              Role: <span className="capitalize ml-1 font-medium text-foreground">{user.role}</span>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="name" className="flex items-center">
-                  <UserCircle2 className="h-4 w-4 mr-2 text-primary" /> Full Name
-                </Label>
-                <Input
-                  id="name"
-                  {...form.register("name")}
-                  disabled={!isEditing}
-                  className={!isEditing ? "bg-muted/50 border-0" : ""}
-                />
-                {form.formState.errors.name && <p className="text-sm text-red-500 mt-1">{form.formState.errors.name.message}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email" className="flex items-center">
-                  <Mail className="h-4 w-4 mr-2 text-primary" /> Email Address
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  {...form.register("email")}
-                  disabled={!isEditing}
-                  className={!isEditing ? "bg-muted/50 border-0" : ""}
-                />
-                 {form.formState.errors.email && <p className="text-sm text-red-500 mt-1">{form.formState.errors.email.message}</p>}
-              </div>
-
-              {user.role === 'student' && user.studentIdNumber && (
+      <div className="flex flex-1 items-center justify-center">
+        <div className="w-full max-w-2xl">
+          <Card className="w-full shadow-xl">
+            <CardHeader className="text-center">
+              <Avatar className="w-24 h-24 mx-auto mb-4 border-4 border-primary shadow-lg">
+                <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="profile photo"/>
+                <AvatarFallback className="text-3xl">{getInitials(user.name)}</AvatarFallback>
+              </Avatar>
+              <CardTitle className="text-3xl">{user.name}</CardTitle>
+              <CardDescription className="flex items-center justify-center">
+                <Shield className="h-4 w-4 mr-1 text-muted-foreground" />
+                Role: <span className="capitalize ml-1 font-medium text-foreground">{user.role}</span>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="studentId" className="flex items-center">
-                    <UserCircle2 className="h-4 w-4 mr-2 text-primary" /> Student ID
+                  <Label htmlFor="name" className="flex items-center">
+                    <UserCircle2 className="h-4 w-4 mr-2 text-primary" /> Full Name
                   </Label>
-                  <Input id="studentId" value={user.studentIdNumber} disabled className="bg-muted/50 border-0" />
+                  <Input
+                    id="name"
+                    {...form.register("name")}
+                    disabled={!isEditing}
+                    className={!isEditing ? "bg-muted/50 border-0" : ""}
+                  />
+                  {form.formState.errors.name && <p className="text-sm text-red-500 mt-1">{form.formState.errors.name.message}</p>}
                 </div>
-              )}
 
-              {user.role === 'admin' && user.department && (
-                 <div className="space-y-2">
-                  <Label htmlFor="department" className="flex items-center">
-                    <UserCircle2 className="h-4 w-4 mr-2 text-primary" /> Department
-                  </Label>
-                  <Input id="department" value={user.department} disabled className="bg-muted/50 border-0" />
-                </div>
-              )}
-              
-              {isEditing && (
                 <div className="space-y-2">
-                    <Label htmlFor="newPassword">New Password (Optional)</Label>
-                    <Input id="newPassword" type="password" placeholder="Leave blank to keep current password" />
+                  <Label htmlFor="email" className="flex items-center">
+                    <Mail className="h-4 w-4 mr-2 text-primary" /> Email Address
+                  </Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    {...form.register("email")}
+                    disabled={!isEditing}
+                    className={!isEditing ? "bg-muted/50 border-0" : ""}
+                  />
+                  {form.formState.errors.email && <p className="text-sm text-red-500 mt-1">{form.formState.errors.email.message}</p>}
                 </div>
-              )}
 
-
-              <CardFooter className="flex justify-end gap-2 p-0 pt-6">
-                {isEditing ? (
-                  <>
-                    <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: user.name, email: user.email }); }}>
-                      Cancel
-                    </Button>
-                    <Button type="submit">
-                      <Save className="mr-2 h-4 w-4" /> Save Changes
-                    </Button>
-                  </>
-                ) : (
-                  <Button type="button" onClick={() => setIsEditing(true)}>
-                    <Edit3 className="mr-2 h-4 w-4" /> Edit Profile
-                  </Button>
+                {user.role === 'student' && user.studentIdNumber && (
+                  <div className="space-y-2">
+                    <Label htmlFor="studentId" className="flex items-center">
+                      <UserCircle2 className="h-4 w-4 mr-2 text-primary" /> Student ID
+                    </Label>
+                    <Input id="studentId" value={user.studentIdNumber} disabled className="bg-muted/50 border-0" />
+                  </div>
                 )}
-              </CardFooter>
-            </form>
-          </CardContent>
-        </Card>
+
+                {user.role === 'admin' && user.department && (
+                  <div className="space-y-2">
+                    <Label htmlFor="department" className="flex items-center">
+                      <UserCircle2 className="h-4 w-4 mr-2 text-primary" /> Department
+                    </Label>
+                    <Input id="department" value={user.department} disabled className="bg-muted/50 border-0" />
+                  </div>
+                )}
+                
+                {isEditing && (
+                  <div className="space-y-2">
+                      <Label htmlFor="newPassword">New Password (Optional)</Label>
+                      <Input id="newPassword" type="password" placeholder="Leave blank to keep current password" />
+                  </div>
+                )}
+
+
+                <CardFooter className="flex justify-end gap-2 p-0 pt-6">
+                  {isEditing ? (
+                    <>
+                      <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: user.name, email: user.email }); }}>
+                        Cancel
+                      </Button>
+                      <Button type="submit">
+                        <Save className="mr-2 h-4 w-4" /> Save Changes
+                      </Button>
+                    </>
+                  ) : (
+                    <Button type="button" onClick={() => setIsEditing(true)}>
+                      <Edit3 className="mr-2 h-4 w-4" /> Edit Profile
+                    </Button>
+                  )}
+                </CardFooter>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </AppShell>
   );
