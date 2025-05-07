@@ -25,7 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Edit, Trash2, BookOpenText, AlertTriangle } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, BookOpen, AlertTriangle } from 'lucide-react'; // Changed BookOpenText to BookOpen
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -44,8 +44,8 @@ const daysOfWeek: ClassScheduleEntry['dayOfWeek'][] = ["Monday", "Tuesday", "Wed
 
 const scheduleEntrySchema = z.object({
   dayOfWeek: z.enum(daysOfWeek),
-  startTime: z.string().regex(/^([01]\d|2[0-2]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
-  endTime: z.string().regex(/^([01]\d|2[0-2]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"), // Adjusted regex for 20-23 hours
+  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"), // Adjusted regex for 20-23 hours
 });
 
 const classFormSchema = z.object({
@@ -150,17 +150,17 @@ export default function AdminClassesPage() {
             <div>
               <Label htmlFor="name">Class Name</Label>
               <Input id="name" {...form.register("name")} />
-              {form.formState.errors.name && <p className="text-sm text-red-500 mt-1">{form.formState.errors.name.message}</p>}
+              {form.formState.errors.name && <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>}
             </div>
             <div>
               <Label htmlFor="instructor">Instructor</Label>
               <Input id="instructor" {...form.register("instructor")} />
-              {form.formState.errors.instructor && <p className="text-sm text-red-500 mt-1">{form.formState.errors.instructor.message}</p>}
+              {form.formState.errors.instructor && <p className="text-sm text-destructive mt-1">{form.formState.errors.instructor.message}</p>}
             </div>
             <div>
               <Label htmlFor="room">Room/Location</Label>
               <Input id="room" {...form.register("room")} />
-              {form.formState.errors.room && <p className="text-sm text-red-500 mt-1">{form.formState.errors.room.message}</p>}
+              {form.formState.errors.room && <p className="text-sm text-destructive mt-1">{form.formState.errors.room.message}</p>}
             </div>
 
             <div className="space-y-2">
@@ -183,17 +183,17 @@ export default function AdminClassesPage() {
                         </Select>
                       )}
                     />
-                     {form.formState.errors.schedule?.[index]?.dayOfWeek && <p className="text-sm text-red-500 mt-1">{form.formState.errors.schedule?.[index]?.dayOfWeek?.message}</p>}
+                     {form.formState.errors.schedule?.[index]?.dayOfWeek && <p className="text-sm text-destructive mt-1">{form.formState.errors.schedule?.[index]?.dayOfWeek?.message}</p>}
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <Label htmlFor={`schedule.${index}.startTime`} className="text-xs">Start Time</Label>
                     <Input id={`schedule.${index}.startTime`} type="time" {...form.register(`schedule.${index}.startTime`)} />
-                    {form.formState.errors.schedule?.[index]?.startTime && <p className="text-sm text-red-500 mt-1">{form.formState.errors.schedule?.[index]?.startTime?.message}</p>}
+                    {form.formState.errors.schedule?.[index]?.startTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.schedule?.[index]?.startTime?.message}</p>}
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <Label htmlFor={`schedule.${index}.endTime`} className="text-xs">End Time</Label>
                     <Input id={`schedule.${index}.endTime`} type="time" {...form.register(`schedule.${index}.endTime`)} />
-                    {form.formState.errors.schedule?.[index]?.endTime && <p className="text-sm text-red-500 mt-1">{form.formState.errors.schedule?.[index]?.endTime?.message}</p>}
+                    {form.formState.errors.schedule?.[index]?.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.schedule?.[index]?.endTime?.message}</p>}
                   </div>
                   <div className="col-span-4 sm:col-span-1 flex justify-end">
                     <Button 
@@ -210,7 +210,7 @@ export default function AdminClassesPage() {
               <Button type="button" variant="outline" size="sm" onClick={() => append({ dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:00' })}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Schedule Entry
               </Button>
-              {form.formState.errors.schedule && typeof form.formState.errors.schedule === 'object' && !Array.isArray(form.formState.errors.schedule) && <p className="text-sm text-red-500 mt-1">{form.formState.errors.schedule.message}</p>}
+              {form.formState.errors.schedule && typeof form.formState.errors.schedule === 'object' && !Array.isArray(form.formState.errors.schedule) && <p className="text-sm text-destructive mt-1">{form.formState.errors.schedule.message}</p>}
             </div>
             <DialogFooter>
               <DialogClose asChild>
@@ -253,7 +253,7 @@ export default function AdminClassesPage() {
                         <Edit className="h-4 w-4" />
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => handleDelete(classItem.id)}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
+                        <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -265,7 +265,7 @@ export default function AdminClassesPage() {
       ) : (
         <Card>
             <CardHeader className="items-center text-center">
-              <BookOpenText className="h-16 w-16 text-primary/70 mx-auto mb-4" />
+              <BookOpen className="h-16 w-16 text-primary/70 mx-auto mb-4" /> 
               <CardTitle>No Classes Found</CardTitle>
               <CardDescription>There are no classes configured in the system yet. <br/> Click the "Add New Class" button to get started.</CardDescription>
             </CardHeader>

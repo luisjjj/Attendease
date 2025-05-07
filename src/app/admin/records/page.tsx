@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -20,7 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { format } from 'date-fns';
+import { format as formatDateFns } from 'date-fns'; // Correct import
 import { cn } from '@/lib/utils';
 
 
@@ -47,10 +48,10 @@ const mockAttendanceRecords: AttendanceRecord[] = [
 
 const getStatusBadge = (status: AttendanceRecord['status']) => {
   switch (status) {
-    case 'present': return <Badge variant="default" className="bg-green-100 text-green-700 border-green-300 hover:bg-green-200"><CheckCircle className="mr-1 h-3 w-3" />Present</Badge>;
+    case 'present': return <Badge variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90"><CheckCircle className="mr-1 h-3 w-3" />Present</Badge>;
     case 'absent': return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Absent</Badge>;
-    case 'late': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-700 border-yellow-300 hover:bg-yellow-200"><Clock className="mr-1 h-3 w-3" />Late</Badge>;
-    case 'pending': return <Badge variant="outline"><Hourglass className="mr-1 h-3 w-3" />Pending</Badge>;
+    case 'late': return <Badge variant="secondary" className="bg-accent text-accent-foreground hover:bg-accent/90"><Clock className="mr-1 h-3 w-3" />Late</Badge>;
+    case 'pending': return <Badge variant="outline" className="text-muted-foreground border-muted-foreground/50"><Hourglass className="mr-1 h-3 w-3" />Pending</Badge>;
     default: return <Badge variant="outline">Unknown</Badge>;
   }
 };
@@ -83,7 +84,7 @@ export default function AdminRecordsPage() {
       tempRecords = tempRecords.filter(r => r.studentId === selectedStudent);
     }
     if (selectedDate) {
-      tempRecords = tempRecords.filter(r => r.date === format(selectedDate, 'yyyy-MM-dd'));
+      tempRecords = tempRecords.filter(r => r.date === formatDateFns(selectedDate, 'yyyy-MM-dd'));
     }
     if (selectedStatus !== 'all') {
       tempRecords = tempRecords.filter(r => r.status === selectedStatus);
@@ -99,7 +100,7 @@ export default function AdminRecordsPage() {
   };
 
   const formatDateDisplay = (dateString: string) => {
-    return format(new Date(dateString), 'MMM dd, yyyy');
+    return formatDateFns(new Date(dateString), 'MMM dd, yyyy');
   };
 
   return (
@@ -132,7 +133,7 @@ export default function AdminRecordsPage() {
                     !selectedDate && "text-muted-foreground"
                   )}
                 >
-                  {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                  {selectedDate ? formatDateFns(selectedDate, "PPP") : <span>Pick a date</span>}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0">

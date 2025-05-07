@@ -1,15 +1,16 @@
+
 import type { NavItem, UserRole } from '@/types';
 import {
   LayoutGrid,
   CalendarDays,
   ListX,
   BarChartBig,
-  BookOpenText,
+  BookOpen, // Changed from BookOpenText
   UsersRound,
   ListChecks,
   PieChart,
   Settings,
-  ShieldCheck,
+  LogOut, // Added LogOut
 } from 'lucide-react';
 
 export const mainNavItems: Record<UserRole, NavItem[]> = {
@@ -43,7 +44,7 @@ export const mainNavItems: Record<UserRole, NavItem[]> = {
     {
       title: 'Manage Classes',
       href: '/admin/classes',
-      icon: BookOpenText,
+      icon: BookOpen, // Changed from BookOpenText
       description: 'Add, edit, or remove classes.',
     },
     {
@@ -75,8 +76,8 @@ export const userNavItems: NavItem[] = [
   },
   {
     title: 'Log out',
-    href: '/logout', // This would typically trigger a logout function
-    icon: UsersRound, // Placeholder, LogOut icon might be better but it's not available.
+    href: '/logout',
+    icon: LogOut, // Changed from UsersRound to LogOut
   }
 ];
 
@@ -90,3 +91,4 @@ export const getNavItems = (pathname: string): NavItem[] => {
   }
   return []; // Default for non-app pages or if role is undetermined
 };
+

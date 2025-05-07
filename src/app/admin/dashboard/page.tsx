@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import type { Class, StudentAttendanceSummary } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { Users, BookOpenText, Percent, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
+import { Users, BookOpen, Percent, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react'; // Changed BookOpenText to BookOpen
 import { AppShell } from '@/components/layout/app-shell';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 
@@ -87,7 +87,7 @@ export default function AdminDashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Top Performing Class</CardTitle>
-            <TrendingUp className="h-5 w-5 text-green-500" />
+            <TrendingUp className="h-5 w-5 text-primary" /> 
           </CardHeader>
           <CardContent>
             <div className="text-lg font-bold">{overallStats.bestPerformingClass.name}</div>
@@ -97,7 +97,7 @@ export default function AdminDashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Class Needs Attention</CardTitle>
-            <TrendingDown className="h-5 w-5 text-red-500" />
+            <TrendingDown className="h-5 w-5 text-destructive" /> 
           </CardHeader>
           <CardContent>
             <div className="text-lg font-bold">{overallStats.lowestPerformingClass.name}</div>
@@ -154,7 +154,7 @@ export default function AdminDashboardPage() {
                             const x = cx + radius * Math.cos(-midAngle * RADIAN);
                             const y = cy + radius * Math.sin(-midAngle * RADIAN);
                             return (
-                                <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize="10px">
+                                <text x={x} y={y} fill="hsl(var(--card-foreground))" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize="10px">
                                 {`${name} (${(percent * 100).toFixed(0)}%)`}
                                 </text>
                             );
@@ -175,7 +175,7 @@ export default function AdminDashboardPage() {
       {classesData.length === 0 && (
          <Card className="mt-6">
             <CardHeader className="items-center text-center">
-              <AlertCircle className="h-12 w-12 text-yellow-500 mb-2" />
+              <AlertCircle className="h-12 w-12 text-accent mb-2" /> 
               <CardTitle>No Data Available</CardTitle>
               <CardDescription>There is no class or attendance data to display yet. Start by adding classes and students.</CardDescription>
             </CardHeader>

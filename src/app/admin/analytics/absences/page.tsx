@@ -64,7 +64,7 @@ export default function AbsenceAnalyticsPage() {
   const absenceTypeChartData = Object.entries(absenceByType).map(([name, value]) => ({ name, value }));
 
   const chartConfigAbsences = {
-    absences: { label: "Absences", color: "hsl(var(--destructive))" }, // Using destructive color for absences
+    absences: { label: "Absences", color: "hsl(var(--destructive))" }, 
   };
 
   const mostAbsencesStudent = absencesByStudent.length > 0 ? absencesByStudent[0] : {name: 'N/A', absences: 0};
@@ -99,7 +99,7 @@ export default function AbsenceAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Student with Most Absences</CardTitle>
-            <UserX className="h-5 w-5 text-red-500" />
+            <UserX className="h-5 w-5 text-destructive" />
           </CardHeader>
           <CardContent>
             <div className="text-lg font-bold">{mostAbsencesStudent.name}</div>
@@ -109,7 +109,7 @@ export default function AbsenceAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Class with Most Absences</CardTitle>
-            <AlertTriangle className="h-5 w-5 text-orange-500" />
+            <AlertTriangle className="h-5 w-5 text-destructive" />
           </CardHeader>
           <CardContent>
             <div className="text-lg font-bold">{classWithMostAbsences.name}</div>
@@ -121,9 +121,9 @@ export default function AbsenceAnalyticsPage() {
             <CardTitle className="text-sm font-medium">Absence Types Distribution</CardTitle>
             <PieIcon className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
-          <CardContent className="flex justify-center items-center h-[120px] pt-2"> {/* Adjusted height & padding */}
+          <CardContent className="flex justify-center items-center h-[120px] pt-2">
              {absenceTypeChartData.length > 0 ? (
-                <ChartContainer config={{}} className="h-[100px] w-full"> {/* Adjusted chart height */}
+                <ChartContainer config={{}} className="h-[100px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
@@ -190,7 +190,7 @@ export default function AbsenceAnalyticsPage() {
        {absences.length === 0 && (
          <Card className="mt-6">
             <CardHeader className="items-center text-center">
-              <AlertTriangle className="h-12 w-12 text-yellow-500 mb-2 mx-auto" />
+              <AlertTriangle className="h-12 w-12 text-accent mb-2 mx-auto" />
               <CardTitle>No Absence Data</CardTitle>
               <CardDescription>No absences recorded for the selected timeframe. All students are attending!</CardDescription>
             </CardHeader>

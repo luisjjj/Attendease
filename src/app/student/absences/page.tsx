@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -30,10 +31,14 @@ const mockAbsenceNotifications: AbsenceNotification[] = [
 export default function StudentAbsencesPage() {
   const [absences, setAbsences] = useState<AbsenceNotification[]>([]);
   const { toast } = useToast();
+  const [currentDate, setCurrentDate] = useState<string | null>(null);
 
   useEffect(() => {
     // Fetch absences
     setAbsences(mockAbsenceNotifications);
+    setCurrentDate(new Date().toLocaleDateString(undefined, {
+      year: 'numeric', month: 'long', day: 'numeric'
+    }));
   }, []);
 
   const handleAcknowledge = (absenceId: string) => {
@@ -51,6 +56,7 @@ export default function StudentAbsencesPage() {
   };
 
   const formatDate = (dateString: string) => {
+    if(!currentDate) return dateString; // fallback if currentDate is not set yet
     return new Date(dateString).toLocaleDateString(undefined, {
       year: 'numeric', month: 'long', day: 'numeric'
     });
@@ -65,7 +71,7 @@ export default function StudentAbsencesPage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-xl flex items-center">
-                    {absence.acknowledged ? <CheckCircle className="h-6 w-6 mr-2 text-green-500" /> : <AlertTriangle className="h-6 w-6 mr-2 text-yellow-500" />}
+                    {absence.acknowledged ? <CheckCircle className="h-6 w-6 mr-2 text-primary" /> : <AlertTriangle className="h-6 w-6 mr-2 text-accent" />}
                     Absence for {absence.className}
                   </CardTitle>
                   <Badge variant={absence.acknowledged ? "secondary" : "default"} className={absence.acknowledged ? "" : "bg-accent text-accent-foreground"}>
@@ -122,3 +128,4 @@ export default function StudentAbsencesPage() {
     </AppShell>
   );
 }
+

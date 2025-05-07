@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -131,17 +132,17 @@ export default function AdminStudentsPage() {
             <div>
               <Label htmlFor="name">Full Name</Label>
               <Input id="name" {...form.register("name")} />
-              {form.formState.errors.name && <p className="text-sm text-red-500 mt-1">{form.formState.errors.name.message}</p>}
+              {form.formState.errors.name && <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>}
             </div>
             <div>
               <Label htmlFor="email">Email Address</Label>
               <Input id="email" type="email" {...form.register("email")} />
-              {form.formState.errors.email && <p className="text-sm text-red-500 mt-1">{form.formState.errors.email.message}</p>}
+              {form.formState.errors.email && <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>}
             </div>
             <div>
               <Label htmlFor="studentIdNumber">Student ID</Label>
               <Input id="studentIdNumber" {...form.register("studentIdNumber")} />
-              {form.formState.errors.studentIdNumber && <p className="text-sm text-red-500 mt-1">{form.formState.errors.studentIdNumber.message}</p>}
+              {form.formState.errors.studentIdNumber && <p className="text-sm text-destructive mt-1">{form.formState.errors.studentIdNumber.message}</p>}
             </div>
             <DialogFooter>
                <DialogClose asChild>
@@ -195,7 +196,7 @@ export default function AdminStudentsPage() {
                         <Edit className="h-4 w-4" />
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => handleDelete(student.id)} title="Delete">
-                        <Trash2 className="h-4 w-4 text-red-500" />
+                        <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </TableCell>
                   </TableRow>

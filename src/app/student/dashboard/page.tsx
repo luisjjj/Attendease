@@ -42,9 +42,10 @@ export default function StudentDashboardPage() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceRecord['status']>>({});
   const [overallProgress, setOverallProgress] = useState(0);
-  const [currentTime, setCurrentTime] = useState<Date>(new Date());
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
   useEffect(() => {
+    setCurrentTime(new Date());
     // Fetch classes and existing attendance records
     setClasses(mockClasses);
     const initialAttendance: Record<string, AttendanceRecord['status']> = {};
@@ -74,7 +75,6 @@ export default function StudentDashboardPage() {
       title: `Attendance Marked for ${classes.find(c => c.id === classId)?.name}`,
       description: `You have been marked as ${status}.`,
       variant: status === 'present' ? 'default' : 'destructive',
-      // action: <ToastAction altText="Undo">Undo</ToastAction>, // Example action
     });
 
     if (mockClasses.filter(isClassTime).every(c => newAttendance[c.id] && newAttendance[c.id] !== 'pending')) {
@@ -88,21 +88,22 @@ export default function StudentDashboardPage() {
   
   const getClassStatusIcon = (status: AttendanceRecord['status']) => {
     switch (status) {
-      case 'present': return <CheckCircle className="text-green-500" />;
-      case 'absent': return <XCircle className="text-red-500" />;
-      case 'late': return <Clock className="text-yellow-500" />;
-      case 'pending': return <Hourglass className="text-gray-500" />;
-      default: return <AlertTriangle className="text-gray-400" />;
+      case 'present': return <CheckCircle className="text-primary" />;
+      case 'absent': return <XCircle className="text-destructive" />;
+      case 'late': return <Clock className="text-accent" />;
+      case 'pending': return <Hourglass className="text-muted-foreground" />;
+      default: return <AlertTriangle className="text-muted-foreground" />;
     }
   };
 
   const isClassTime = (classItem: Class): boolean => {
-    // This is a simplified check. 
-    // For this example, we'll assume all classes defined in mockClasses are "markable" today
-    // A real implementation would check classItem.schedule against currentTime.
-    // This function needs to be robust to handle different days and times.
-    // For now, let's assume all classes are for today.
-    return true; 
+    if (!currentTime) return false;
+    // This is a simplified check for demonstration.
+    // A real implementation would check classItem.schedule against currentTime,
+    // considering day of week and time ranges.
+    // For now, let's assume all classes are for today and markable for simplicity.
+    const today = currentTime.toLocaleDateString('en-US', { weekday: 'long' }) as ClassScheduleEntry['dayOfWeek'];
+    return classItem.schedule.some(s => s.dayOfWeek === today);
   };
 
 
@@ -138,10 +139,9 @@ export default function StudentDashboardPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex-grow">
-                  {/* Placeholder for potential class specific info or gamification element */}
-                  {currentStatus === 'present' && <Badge variant="default" className="bg-green-500 hover:bg-green-600">Present</Badge>}
+                  {currentStatus === 'present' && <Badge variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90">Present</Badge>}
                   {currentStatus === 'absent' && <Badge variant="destructive">Absent</Badge>}
-                  {currentStatus === 'late' && <Badge variant="secondary" className="bg-yellow-400 text-yellow-900 hover:bg-yellow-500">Late</Badge>}
+                  {currentStatus === 'late' && <Badge variant="secondary" className="bg-accent text-accent-foreground hover:bg-accent/90">Late</Badge>}
                   {currentStatus === 'pending' && isMarkable && <Badge variant="outline">Awaiting Action</Badge>}
                   {currentStatus === 'pending' && !isMarkable && <Badge variant="outline">Upcoming / Past</Badge>}
                 </CardContent>
@@ -171,13 +171,13 @@ export default function StudentDashboardPage() {
                       </AlertDialog>
                       <Button 
                         onClick={() => handleMarkAttendance(classItem.id, 'present')}
-                        className="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white text-xs px-2 h-8"
+                        className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 text-xs px-2 h-8"
                       >
                         <CheckCircle className="mr-1 h-3.5 w-3.5" /> Mark Present
                       </Button>
                     </>
                   ) : (
-                    <Button disabled size="sm" className="w-full sm:w-auto text-xs px-2 h-8"> {/* Use size="sm" or custom small style if needed */}
+                    <Button disabled size="sm" className="w-full sm:w-auto text-xs px-2 h-8">
                        {currentStatus !== 'pending' ? 'Attendance Marked' : 'Not Active Time'}
                     </Button>
                   )}
