@@ -1,10 +1,19 @@
 
+"use client";
+
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button as MuiButton, Card as MuiCard, CardContent as MuiCardContent, CardHeader as MuiCardHeader, Typography, Grid, Box, Container } from '@mui/material';
 import { CheckSquare, ShieldCheck, Users } from 'lucide-react';
 import { Logo } from '@/components/common/logo';
 
 export default function LandingPage() {
+  const [currentYear, setCurrentYear] = useState<string | number>('');
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', 
       // Replicating gradient if MUI's CssBaseline doesn't cover it as desired.
@@ -133,7 +142,7 @@ export default function LandingPage() {
 
       <Box component="footer" sx={{ py: 4, textAlign: 'center' }}>
         <Typography variant="body2" color="text.secondary">
-          &copy; {new Date().getFullYear()} AttendEase. All rights reserved.
+          &copy; {currentYear} AttendEase. All rights reserved.
         </Typography>
       </Box>
     </Box>
