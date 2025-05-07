@@ -1,90 +1,141 @@
+
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button as MuiButton, Card as MuiCard, CardContent as MuiCardContent, CardHeader as MuiCardHeader, Typography, Grid, Box, Container } from '@mui/material';
 import { CheckSquare, ShieldCheck, Users } from 'lucide-react';
 import { Logo } from '@/components/common/logo';
 
 export default function LandingPage() {
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-br from-background to-secondary/30">
-      <header className="container mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', 
+      // Replicating gradient if MUI's CssBaseline doesn't cover it as desired.
+      // Alternatively, manage via theme.palette.background.default or CssBaseline override.
+      // For now, let's apply a simpler background from the theme.
+      // bgcolor: 'background.default' // This will be applied by CssBaseline
+    }}>
+      <Container component="header" sx={{ py: 3 }}>
         <Logo />
-      </header>
+      </Container>
 
-      <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center text-center">
-        <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight text-foreground mb-6">
-          Welcome to <span className="text-primary">AttendEase</span>
-        </h1>
-        <p className="text-xl text-muted-foreground max-w-2xl mb-10">
+      <Container component="main" sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', py: {xs: 4, md: 6} }}>
+        <Typography variant="h1" component="h1" sx={{ fontWeight: 'bold', mb: 3, fontSize: { xs: '2.5rem', sm: '3rem', md: '3.75rem' } }}>
+          Welcome to <Typography component="span" variant="inherit" color="primary">AttendEase</Typography>
+        </Typography>
+        <Typography variant="h6" component="p" color="text.secondary" sx={{ maxWidth: '42rem', mb: 6 }}>
           Streamline student attendance tracking with our intuitive and powerful platform. Perfect for educational institutions of all sizes.
-        </p>
+        </Typography>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl w-full mb-16">
-          <Card className="shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-accent">
-            <CardHeader>
-              <div className="flex items-center justify-center mb-4">
-                <Users className="h-12 w-12 text-accent" />
-              </div>
-              <CardTitle className="text-2xl text-center">Student Portal</CardTitle>
-              <CardDescription className="text-center">
-                Mark your attendance, view your schedule, and track your progress.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex justify-center">
-              <Button asChild size="lg" className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
-                <Link href="/student/dashboard">Go to Student Portal</Link>
-              </Button>
-            </CardContent>
-          </Card>
+        <Grid container spacing={4} sx={{ maxWidth: '60rem', width: '100%', mb: 8 }}>
+          <Grid item xs={12} md={6}>
+            <MuiCard sx={{ 
+              height: '100%', display: 'flex', flexDirection: 'column',
+              boxShadow: 3, 
+              transition: 'all 0.3s ease-in-out',
+              border: '2px solid transparent',
+              '&:hover': { boxShadow: 6, borderColor: 'secondary.main' } 
+            }}>
+              <MuiCardHeader
+                title={
+                  <Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+                      {/* Using theme.palette.secondary.main for accent color */}
+                      <Users size={48} style={{ color: 'var(--mui-palette-secondary-main)' }} />
+                    </Box>
+                    <Typography variant="h5" component="div" sx={{ textAlign: 'center' }}>Student Portal</Typography>
+                  </Box>
+                }
+                subheader={
+                  <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', mt: 0.5 }}>
+                    Mark your attendance, view your schedule, and track your progress.
+                  </Typography>
+                }
+                sx={{pb: 0}}
+              />
+              <MuiCardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', pt: 2 }}>
+                <MuiButton
+                  component={Link}
+                  href="/student/dashboard"
+                  variant="contained"
+                  color="secondary"
+                  size="large"
+                  sx={{ mt: 'auto', width: { xs: '100%', sm: 'auto' } }}
+                >
+                  Go to Student Portal
+                </MuiButton>
+              </MuiCardContent>
+            </MuiCard>
+          </Grid>
 
-          <Card className="shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-primary">
-            <CardHeader>
-               <div className="flex items-center justify-center mb-4">
-                <ShieldCheck className="h-12 w-12 text-primary" />
-              </div>
-              <CardTitle className="text-2xl text-center">Admin Portal</CardTitle>
-              <CardDescription className="text-center">
-                Manage classes, oversee attendance analytics, and support your students.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex justify-center">
-              <Button asChild size="lg" className="w-full sm:w-auto">
-                <Link href="/admin/dashboard">Go to Admin Portal</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+          <Grid item xs={12} md={6}>
+            <MuiCard sx={{ 
+              height: '100%', display: 'flex', flexDirection: 'column',
+              boxShadow: 3, 
+              transition: 'all 0.3s ease-in-out',
+              border: '2px solid transparent',
+              '&:hover': { boxShadow: 6, borderColor: 'primary.main' } 
+            }}>
+              <MuiCardHeader
+                title={
+                  <Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+                      <ShieldCheck size={48} style={{ color: 'var(--mui-palette-primary-main)' }} />
+                    </Box>
+                    <Typography variant="h5" component="div" sx={{ textAlign: 'center' }}>Admin Portal</Typography>
+                  </Box>
+                }
+                subheader={
+                   <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', mt: 0.5 }}>
+                    Manage classes, oversee attendance analytics, and support your students.
+                  </Typography>
+                }
+                sx={{pb: 0}}
+              />
+              <MuiCardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', pt: 2 }}>
+                <MuiButton
+                  component={Link}
+                  href="/admin/dashboard"
+                  variant="contained"
+                  color="primary"
+                  size="large"
+                  sx={{ mt: 'auto', width: { xs: '100%', sm: 'auto' } }}
+                >
+                  Go to Admin Portal
+                </MuiButton>
+              </MuiCardContent>
+            </MuiCard>
+          </Grid>
+        </Grid>
 
-        <div className="mt-12 p-6 bg-card rounded-lg shadow-md w-full max-w-3xl">
-          <h2 className="text-2xl font-semibold text-foreground mb-4 text-center">Key Features</h2>
-          <ul className="space-y-3 text-muted-foreground text-left">
-            <li className="flex items-start">
-              <CheckSquare className="h-5 w-5 text-primary mr-3 mt-1 shrink-0" />
-              <span><strong>Easy Attendance Marking:</strong> Students can quickly mark their presence for classes.</span>
-            </li>
-            <li className="flex items-start">
-              <CheckSquare className="h-5 w-5 text-primary mr-3 mt-1 shrink-0" />
-              <span><strong>Comprehensive Analytics:</strong> Admins get insights into attendance rates and trends.</span>
-            </li>
-            <li className="flex items-start">
-              <CheckSquare className="h-5 w-5 text-primary mr-3 mt-1 shrink-0" />
-              <span><strong>Flexible Class Management:</strong> Easily add, edit, and manage class schedules.</span>
-            </li>
-            <li className="flex items-start">
-              <CheckSquare className="h-5 w-5 text-primary mr-3 mt-1 shrink-0" />
-              <span><strong>Timetable Integration:</strong> Automated reminders and schedule displays.</span>
-            </li>
-             <li className="flex items-start">
-              <CheckSquare className="h-5 w-5 text-primary mr-3 mt-1 shrink-0" />
-              <span><strong>Absence Notifications:</strong> Keep students informed about their absences.</span>
-            </li>
-          </ul>
-        </div>
-      </main>
+        <MuiCard sx={{ p: {xs: 2, sm:3}, bgcolor: 'background.paper', width: '100%', maxWidth: '50rem', boxShadow: 1 }}>
+          <Typography variant="h5" component="h2" sx={{ mb: 2, textAlign: 'center', fontWeight: 'medium' }}>
+            Key Features
+          </Typography>
+          <Box component="ul" sx={{ listStyle: 'none', p: 0, '& li': { display: 'flex', alignItems: 'flex-start', mb: 1.5 } }}>
+            {[
+              "Easy Attendance Marking: Students can quickly mark their presence for classes.",
+              "Comprehensive Analytics: Admins get insights into attendance rates and trends.",
+              "Flexible Class Management: Easily add, edit, and manage class schedules.",
+              "Timetable Integration: Automated reminders and schedule displays.",
+              "Absence Notifications: Keep students informed about their absences."
+            ].map((feature, index) => (
+              <li key={index}>
+                <CheckSquare size={20} style={{ color: 'var(--mui-palette-primary-main)', marginRight: '12px', marginTop: '4px', flexShrink: 0 }} />
+                <Typography variant="body1" color="text.secondary">
+                  <Typography component="span" fontWeight="medium" color="text.primary">
+                    {feature.split(':')[0]}:
+                  </Typography>
+                  {feature.substring(feature.indexOf(':') + 1)}
+                </Typography>
+              </li>
+            ))}
+          </Box>
+        </MuiCard>
+      </Container>
 
-      <footer className="py-8 text-center text-muted-foreground">
-        <p>&copy; {new Date().getFullYear()} AttendEase. All rights reserved.</p>
-      </footer>
-    </div>
+      <Box component="footer" sx={{ py: 4, textAlign: 'center' }}>
+        <Typography variant="body2" color="text.secondary">
+          &copy; {new Date().getFullYear()} AttendEase. All rights reserved.
+        </Typography>
+      </Box>
+    </Box>
   );
 }
