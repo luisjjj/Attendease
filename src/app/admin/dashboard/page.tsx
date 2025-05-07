@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -173,7 +174,7 @@ export default function AdminDashboardPage() {
       
       {classesData.length === 0 && (
          <Card className="mt-6">
-            <CardHeader className="items-center">
+            <CardHeader className="items-center text-center">
               <AlertCircle className="h-12 w-12 text-yellow-500 mb-2" />
               <CardTitle>No Data Available</CardTitle>
               <CardDescription>There is no class or attendance data to display yet. Start by adding classes and students.</CardDescription>
@@ -183,3 +184,4 @@ export default function AdminDashboardPage() {
     </AppShell>
   );
 }
+

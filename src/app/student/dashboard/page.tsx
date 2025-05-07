@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -186,12 +187,12 @@ export default function StudentDashboardPage() {
         
         {classes.length === 0 && (
           <Card>
-            <CardHeader>
+            <CardHeader className="text-center">
               <CardTitle>No Classes Today</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="text-center">
               <p className="text-muted-foreground">It looks like you don't have any classes scheduled for today. Enjoy your day off!</p>
-              <div className="flex justify-center mt-6">
+              <div className="flex justify-center items-center mt-6">
                 <CalendarCheck2 className="h-24 w-24 text-primary/50" />
               </div>
             </CardContent>
@@ -208,3 +209,4 @@ const ToastAction = ({ altText, children }: { altText: string, children: React.R
     {children}
   </Button>
 );
+
