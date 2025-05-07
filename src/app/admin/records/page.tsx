@@ -105,7 +105,7 @@ export default function AdminRecordsPage() {
   return (
     <AppShell pageTitle="Attendance Records">
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b">
           <CardTitle>Filter Attendance Records</CardTitle>
           <CardDescription>Refine the list of attendance records using the filters below.</CardDescription>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-4">
@@ -157,7 +157,7 @@ export default function AdminRecordsPage() {
             <Button onClick={clearFilters} variant="outline" className="w-full">Clear Filters</Button>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {filteredRecords.length > 0 ? (
             <Table>
               <TableCaption>A list of student attendance records.</TableCaption>

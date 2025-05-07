@@ -154,7 +154,7 @@ export default function AdminStudentsPage() {
       </Dialog>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b">
           <CardTitle>Student List</CardTitle>
           <CardDescription>View, add, edit, or remove student records.</CardDescription>
           <div className="relative mt-4">
@@ -168,7 +168,7 @@ export default function AdminStudentsPage() {
             />
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {filteredStudents.length > 0 ? (
             <Table>
               <TableHeader>

@@ -146,11 +146,11 @@ export default function AbsenceAnalyticsPage() {
 
       <div className="grid gap-6 mt-6 md:grid-cols-1 lg:grid-cols-2">
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b">
             <CardTitle>Absences by Class</CardTitle>
             <CardDescription>Number of absences recorded for each class.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             <ChartContainer config={chartConfigAbsences} className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={absencesByClass} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
@@ -167,11 +167,11 @@ export default function AbsenceAnalyticsPage() {
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b">
             <CardTitle>Absences by Student</CardTitle>
             <CardDescription>Number of absences recorded for each student.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
              <ChartContainer config={chartConfigAbsences} className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={absencesByStudent.slice(0,10)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}> {/* Show top 10 */}

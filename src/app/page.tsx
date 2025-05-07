@@ -20,7 +20,7 @@ export default function LandingPage() {
         </p>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl w-full mb-16">
-          <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+          <Card className="shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-accent">
             <CardHeader>
               <div className="flex items-center justify-center mb-4">
                 <Users className="h-12 w-12 text-accent" />
@@ -37,7 +37,7 @@ export default function LandingPage() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+          <Card className="shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-transparent hover:border-primary">
             <CardHeader>
                <div className="flex items-center justify-center mb-4">
                 <ShieldCheck className="h-12 w-12 text-primary" />

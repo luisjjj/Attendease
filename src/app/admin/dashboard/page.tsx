@@ -108,11 +108,11 @@ export default function AdminDashboardPage() {
 
       <div className="grid gap-6 mt-6 md:grid-cols-2">
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b">
             <CardTitle>Class Attendance Rates</CardTitle>
             <CardDescription>Attendance percentage for each class.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             <ChartContainer config={chartConfig} className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={classAttendanceChartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
@@ -131,11 +131,11 @@ export default function AdminDashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b">
             <CardTitle>Attendance Rate Distribution</CardTitle>
             <CardDescription>How many classes fall into different attendance rate brackets.</CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center">
+          <CardContent className="flex justify-center pt-6">
              <ChartContainer config={{}} className="h-[300px] w-full max-w-xs">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>

@@ -224,11 +224,11 @@ export default function AdminClassesPage() {
 
       {classes.length > 0 ? (
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b">
             <CardTitle>Existing Classes</CardTitle>
             <CardDescription>A list of all classes currently in the system.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             <Table>
               <TableHeader>
                 <TableRow>

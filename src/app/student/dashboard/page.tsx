@@ -110,11 +110,11 @@ export default function StudentDashboardPage() {
     <AppShell pageTitle="My Dashboard">
       <div className="space-y-6">
         <Card>
-          <CardHeader className="items-center">
+          <CardHeader className="items-center border-b">
             <CardTitle>Overall Attendance Progress</CardTitle>
             <CardDescription className="text-center">Track how many classes you've marked attendance for today.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col items-center">
+          <CardContent className="flex flex-col items-center pt-6">
             <Progress value={overallProgress} className="w-full max-w-md h-4" />
             <p className="text-sm text-muted-foreground mt-2 text-center">{Math.round(overallProgress)}% marked</p>
           </CardContent>
@@ -151,7 +151,7 @@ export default function StudentDashboardPage() {
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button variant="destructive" className="w-full sm:w-auto text-xs px-2 h-8">
-                            <XCircle /> Mark Absent
+                            <XCircle className="mr-1 h-3.5 w-3.5" /> Mark Absent
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -173,11 +173,11 @@ export default function StudentDashboardPage() {
                         onClick={() => handleMarkAttendance(classItem.id, 'present')}
                         className="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white text-xs px-2 h-8"
                       >
-                        <CheckCircle /> Mark Present
+                        <CheckCircle className="mr-1 h-3.5 w-3.5" /> Mark Present
                       </Button>
                     </>
                   ) : (
-                    <Button disabled size="sm" className="w-full sm:w-auto"> {/* Use size="sm" or custom small style if needed */}
+                    <Button disabled size="sm" className="w-full sm:w-auto text-xs px-2 h-8"> {/* Use size="sm" or custom small style if needed */}
                        {currentStatus !== 'pending' ? 'Attendance Marked' : 'Not Active Time'}
                     </Button>
                   )}

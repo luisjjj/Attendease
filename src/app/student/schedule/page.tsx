@@ -92,8 +92,8 @@ export default function StudentSchedulePage() {
       <div className="space-y-8">
         {daysOrder.map(day => schedule[day] && schedule[day]!.length > 0 && (
           <div key={day}>
-            <h2 className="text-3xl font-semibold mb-6 pb-2 border-b-2 border-primary flex items-center">
-              <CalendarDays className="mr-3 h-7 w-7 text-primary" /> {day}
+            <h2 className="text-2xl font-semibold mb-4 p-3 rounded-md bg-primary/10 text-primary flex items-center shadow">
+              <CalendarDays className="mr-3 h-6 w-6" /> {day}
             </h2>
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {schedule[day]!.map(classItem => (
