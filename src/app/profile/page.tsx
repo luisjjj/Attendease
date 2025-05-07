@@ -69,8 +69,13 @@ export default function ProfilePage() {
 
   return (
     <AppShell pageTitle="My Profile">
-      <div className="flex flex-1 items-center justify-center p-4 md:p-6 lg:p-8">
-        <div className="w-full max-w-5xl"> {/* Changed max-w-4xl to max-w-5xl */}
+      <div 
+        className="flex flex-1 items-center justify-center"
+        style={{
+          backgroundImage: 'repeating-linear-gradient(45deg, hsla(220, 15%, 85%, 0.05), hsla(220, 15%, 85%, 0.05) 1px, transparent 1px, transparent 12px)',
+        }}
+      >
+        <div className="w-full max-w-5xl p-4 md:p-6 lg:p-8"> {/* Added padding here to ensure card is not at the very edge of the patterned area */}
           <Card className="w-full shadow-xl">
             <CardHeader className="text-center">
               <Avatar className="w-24 h-24 mx-auto mb-4 border-4 border-primary shadow-lg">
