@@ -138,7 +138,7 @@ export default function LandingPage() {
 
       <Box component="footer" sx={{ py: 4, textAlign: 'center' }}>
         <Typography variant="body2" color="text.secondary">
-          &copy; {currentYear} AttendEase. All rights reserved.
+          &copy; {currentYear || new Date().getFullYear()} AttendEase. All rights reserved.
         </Typography>
       </Box>
     </Box>
