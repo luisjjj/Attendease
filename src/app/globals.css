@@ -4,100 +4,100 @@
 
 @layer base {
   :root {
-    --background: 220 20% 96%; /* Lighter, softer blue-gray */
-    --foreground: 220 15% 25%; /* Dark, slightly muted blue-gray */
+    --background: 300 60% 92%; /* Light Magenta */
+    --foreground: 300 50% 15%; /* Dark Magenta for text on light magenta background */
 
-    --card: 0 0% 100%; /* White */
-    --card-foreground: 220 15% 25%; /* Dark, slightly muted blue-gray */
+    --card: 300 50% 97%; /* Very light magenta, almost white for cards */
+    --card-foreground: 300 50% 15%; /* Dark Magenta for text on card background */
 
-    --popover: 0 0% 100%; /* White */
-    --popover-foreground: 220 15% 25%; /* Dark, slightly muted blue-gray */
+    --popover: 300 50% 97%; /* Very light magenta for popovers */
+    --popover-foreground: 300 50% 15%; /* Dark Magenta for text on popover */
 
-    --primary: 210 90% 55%; /* Brighter, more saturated blue */
-    --primary-foreground: 0 0% 100%; /* White */
+    --primary: 300 70% 50%; /* Vibrant Magenta for primary actions */
+    --primary-foreground: 0 0% 100%; /* White for text on primary magenta */
 
-    --secondary: 220 15% 90%; /* Light gray-blue for subtle accents */
-    --secondary-foreground: 220 10% 35%; /* Medium gray-blue */
+    --secondary: 300 40% 85%; /* Lighter, muted magenta for secondary elements */
+    --secondary-foreground: 300 40% 25%; /* Darker muted magenta for text on secondary */
 
-    --muted: 220 20% 94%; /* Very light gray-blue */
-    --muted-foreground: 220 10% 55%; /* Softer gray-blue */
+    --muted: 300 50% 95%; /* Very light, slightly desaturated magenta for muted backgrounds */
+    --muted-foreground: 300 30% 50%; /* Softer magenta for muted text */
 
-    --accent: 25 95% 55%; /* Vibrant orange */
-    --accent-foreground: 0 0% 100%; /* White */
+    --accent: 270 80% 60%; /* A contrasting violet/purple as accent */
+    --accent-foreground: 0 0% 100%; /* White for text on accent */
 
-    --destructive: 0 75% 55%; /* Clearer red */
+    --destructive: 0 75% 55%; /* Clearer red for destructive actions */
     --destructive-foreground: 0 0% 100%; /* White */
 
-    --border: 220 15% 85%; /* Softer border color */
-    --input: 220 20% 92%; /* Light input background */
-    --ring: 210 90% 65%; /* Lighter primary for focus rings */
+    --border: 300 40% 80%; /* Softer magenta border color */
+    --input: 300 50% 94%; /* Light magenta input background */
+    --ring: 300 70% 60%; /* Lighter primary magenta for focus rings */
 
     --radius: 0.5rem;
 
-    /* Chart colors */
-    --chart-1: 210 90% 55%; /* Primary Blue */
-    --chart-2: 25 95% 55%;  /* Accent Orange */
-    --chart-3: 160 70% 45%; /* Teal/Greenish */
-    --chart-4: 340 85% 65%; /* Pink/Magenta */
-    --chart-5: 50 90% 55%;  /* Yellow/Gold */
+    /* Chart colors - adjusted to complement magenta theme */
+    --chart-1: 300 70% 50%; /* Primary Magenta */
+    --chart-2: 270 80% 60%;  /* Accent Violet */
+    --chart-3: 330 70% 55%; /* Pinkish Magenta */
+    --chart-4: 25 95% 55%; /* Orange (as a contrasting color) */
+    --chart-5: 200 70% 50%;  /* Cyan/Blue (as another contrasting color) */
 
 
     /* Sidebar specific colors */
-    --sidebar-background: 220 15% 15%; /* Darker, distinct sidebar */
-    --sidebar-foreground: 220 20% 85%; /* Light text for contrast */
-    --sidebar-primary: 210 90% 65%; /* Slightly lighter primary for sidebar elements */
+    --sidebar-background: 300 30% 18%; /* Darker, distinct magenta sidebar */
+    --sidebar-foreground: 300 30% 88%; /* Light text for contrast */
+    --sidebar-primary: 300 60% 65%; /* Slightly lighter primary magenta for sidebar elements */
     --sidebar-primary-foreground: 0 0% 100%; /* White */
-    --sidebar-accent: 210 90% 25%; /* Darker shade of primary for hover/active */
-    --sidebar-accent-foreground: 210 90% 80%; /* Lighter text on accent */
-    --sidebar-border: 220 15% 25%; 
-    --sidebar-ring: 210 90% 65%;
+    --sidebar-accent: 300 50% 30%; /* Darker shade of primary magenta for hover/active */
+    --sidebar-accent-foreground: 300 50% 85%; /* Lighter text on accent */
+    --sidebar-border: 300 30% 28%; 
+    --sidebar-ring: 300 60% 65%;
   }
 
   .dark {
-    --background: 220 15% 10%; /* Very dark blue-gray */
-    --foreground: 220 20% 90%; /* Light gray-blue text */
+    --background: 300 40% 10%; /* Very dark magenta */
+    --foreground: 300 30% 90%; /* Light grayish magenta text */
 
-    --card: 220 15% 12%; /* Slightly darker card background */
-    --card-foreground: 220 20% 90%; /* Light gray-blue text */
+    --card: 300 35% 12%; /* Slightly darker magenta card background */
+    --card-foreground: 300 30% 90%; /* Light grayish magenta text */
 
-    --popover: 220 15% 12%; /* Darker popover background */
-    --popover-foreground: 220 20% 90%; /* Light gray-blue text */
+    --popover: 300 35% 12%; /* Darker magenta popover background */
+    --popover-foreground: 300 30% 90%; /* Light grayish magenta text */
 
-    --primary: 210 80% 60%; /* Vibrant blue for dark mode */
-    --primary-foreground: 210 100% 15%; /* Dark blue text for high contrast */
+    --primary: 300 70% 60%; /* Vibrant magenta for dark mode */
+    --primary-foreground: 300 100% 15%; /* Dark magenta text for high contrast */
 
-    --secondary: 220 15% 18%; /* Darker gray-blue */
-    --secondary-foreground: 220 20% 75%; /* Lighter gray-blue text */
+    --secondary: 300 30% 18%; /* Darker muted magenta */
+    --secondary-foreground: 300 25% 75%; /* Lighter muted magenta text */
 
-    --muted: 220 15% 20%; /* Darker muted */
-    --muted-foreground: 220 15% 65%; /* Medium-light gray-blue */
+    --muted: 300 30% 20%; /* Darker muted magenta */
+    --muted-foreground: 300 25% 65%; /* Medium-light grayish magenta */
 
-    --accent: 25 85% 60%; /* Slightly adjusted orange for dark mode */
-    --accent-foreground: 25 100% 10%; /* Dark text on orange */
+    --accent: 270 70% 65%; /* Adjusted violet/purple for dark mode */
+    --accent-foreground: 270 100% 10%; /* Dark text on accent */
 
-    --destructive: 0 70% 60%; /* Brighter red for dark mode */
+    --destructive: 0 65% 60%; /* Brighter red for dark mode */
     --destructive-foreground: 0 0% 100%; /* White */
 
-    --border: 220 15% 22%; /* Darker border */
-    --input: 220 15% 18%; /* Darker input background */
-    --ring: 210 80% 70%; /* Lighter primary for focus rings */
+    --border: 300 30% 22%; /* Darker magenta border */
+    --input: 300 30% 18%; /* Darker magenta input background */
+    --ring: 300 70% 70%; /* Lighter primary magenta for focus rings */
     
-    /* Chart colors for dark mode */
-    --chart-1: 210 80% 60%; /* Primary Blue (Dark) */
-    --chart-2: 25 85% 60%;  /* Accent Orange (Dark) */
-    --chart-3: 160 60% 50%; /* Teal/Greenish (Dark) */
-    --chart-4: 340 75% 70%; /* Pink/Magenta (Dark) */
-    --chart-5: 50 80% 60%;  /* Yellow/Gold (Dark) */
+    /* Chart colors for dark mode - adjusted to complement magenta theme */
+    --chart-1: 300 70% 60%; /* Primary Magenta (Dark) */
+    --chart-2: 270 70% 65%;  /* Accent Violet (Dark) */
+    --chart-3: 330 60% 60%; /* Pinkish Magenta (Dark) */
+    --chart-4: 25 85% 60%; /* Orange (Dark) */
+    --chart-5: 200 60% 55%;  /* Cyan/Blue (Dark) */
     
     /* Sidebar specific colors for dark mode */
-    --sidebar-background: 220 15% 8%; /* Even darker for sidebar */
-    --sidebar-foreground: 220 20% 90%; /* Light text */
-    --sidebar-primary: 210 80% 65%; /* Slightly lighter primary for sidebar */
-    --sidebar-primary-foreground: 210 100% 10%;
-    --sidebar-accent: 210 80% 30%; /* Darker blue for hover/active */
-    --sidebar-accent-foreground: 210 80% 85%; /* Lighter blue text */
-    --sidebar-border: 220 15% 15%;
-    --sidebar-ring: 210 80% 70%;
+    --sidebar-background: 300 25% 8%; /* Even darker magenta for sidebar */
+    --sidebar-foreground: 300 25% 90%; /* Light text */
+    --sidebar-primary: 300 60% 70%; /* Slightly lighter primary magenta for sidebar */
+    --sidebar-primary-foreground: 300 100% 10%;
+    --sidebar-accent: 300 50% 35%; /* Darker magenta for hover/active */
+    --sidebar-accent-foreground: 300 50% 90%; /* Lighter magenta text */
+    --sidebar-border: 300 25% 15%;
+    --sidebar-ring: 300 60% 70%;
   }
 }
 
