@@ -1,7 +1,12 @@
+
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
+import { AuthGuard } from '@/components/auth/auth-guard';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  // The pageTitle will be dynamically set by each page within this layout
-  return <AppShell pageTitle="Admin Dashboard">{children}</AppShell>;
+  return (
+    <AuthGuard> {/* Add requiredRole='admin' in AuthGuard later if needed */}
+      <AppShell pageTitle="Admin Dashboard">{children}</AppShell>
+    </AuthGuard>
+  );
 }

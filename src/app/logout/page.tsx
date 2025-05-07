@@ -1,29 +1,52 @@
+
 "use client";
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { AppShell } from '@/components/layout/app-shell'; // Using AppShell for consistent header
+import { signOut } from 'firebase/auth';
+import { auth } from '@/lib/firebase'; // Import auth from your Firebase setup
+import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LogoutPage() {
   const router = useRouter();
+  const { toast } = useToast();
 
   useEffect(() => {
-    // Simulate logout process
-    console.log("User logging out...");
-    // Clear user session, tokens, etc.
-    // For now, just redirect to home page after a delay
-    const timer = setTimeout(() => {
-      router.push('/');
-    }, 2000);
+    const performLogout = async () => {
+      try {
+        await signOut(auth);
+        toast({
+          title: "Logged Out",
+          description: "You have been successfully logged out.",
+        });
+        // Clear any local user state if necessary (Firebase AuthProvider handles its own state)
+      } catch (error) {
+        console.error("Error signing out: ", error);
+        toast({
+          title: "Logout Error",
+          description: "Could not log you out. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        // Redirect to home page after a delay, regardless of success/failure for UX
+        // AuthGuard on other pages will handle redirection if still somehow authenticated
+        // or if trying to access protected routes.
+        setTimeout(() => {
+          router.push('/'); 
+        }, 1500);
+      }
+    };
 
-    return () => clearTimeout(timer);
-  }, [router]);
+    performLogout();
+  }, [router, toast]);
 
   return (
-    <AppShell pageTitle="Logging Out">
-      <div className="flex items-center justify-center min-h-[calc(100vh-10rem)]"> {/* Adjust height as needed */}
+    // AppShell might not be ideal here if it relies on authenticated user data for its header.
+    // For simplicity, we keep it, but a dedicated simple layout might be better.
+    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-muted/30">
         <Card className="w-full max-w-md text-center shadow-xl">
           <CardHeader>
             <CardTitle className="text-2xl">Logging Out</CardTitle>
@@ -37,6 +60,5 @@ export default function LogoutPage() {
           </CardContent>
         </Card>
       </div>
-    </AppShell>
   );
 }

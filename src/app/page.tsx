@@ -33,7 +33,7 @@ export default function LandingPage() {
             </CardHeader>
             <CardContent className="flex-grow flex flex-col justify-center items-center pt-2 pb-6">
               <Button asChild size="lg" className="mt-auto w-full sm:w-auto bg-accent text-accent-foreground hover:bg-accent/90">
-                <Link href="/student/dashboard">Go to Student Portal</Link>
+                <Link href="/login?role=student">Go to Student Portal</Link>
               </Button>
             </CardContent>
           </Card>
@@ -48,7 +48,7 @@ export default function LandingPage() {
             </CardHeader>
             <CardContent className="flex-grow flex flex-col justify-center items-center pt-2 pb-6">
               <Button asChild size="lg" className="mt-auto w-full sm:w-auto">
-                <Link href="/admin/dashboard">Go to Admin Portal</Link>
+                <Link href="/login?role=admin">Go to Admin Portal</Link>
               </Button>
             </CardContent>
           </Card>
