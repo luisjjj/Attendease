@@ -150,8 +150,8 @@ export default function StudentDashboardPage() {
                     <>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="destructive" size="sm" className="w-full sm:w-auto">
-                            <XCircle className="mr-2 h-4 w-4" /> Mark Absent
+                          <Button variant="destructive" className="w-full sm:w-auto text-xs px-2 h-8">
+                            <XCircle /> Mark Absent
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -171,14 +171,13 @@ export default function StudentDashboardPage() {
                       </AlertDialog>
                       <Button 
                         onClick={() => handleMarkAttendance(classItem.id, 'present')}
-                        size="sm"
-                        className="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white"
+                        className="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white text-xs px-2 h-8"
                       >
-                        <CheckCircle className="mr-2 h-4 w-4" /> Mark Present
+                        <CheckCircle /> Mark Present
                       </Button>
                     </>
                   ) : (
-                    <Button disabled size="sm" className="w-full sm:w-auto">
+                    <Button disabled size="sm" className="w-full sm:w-auto"> {/* Use size="sm" or custom small style if needed */}
                        {currentStatus !== 'pending' ? 'Attendance Marked' : 'Not Active Time'}
                     </Button>
                   )}
@@ -206,3 +205,4 @@ export default function StudentDashboardPage() {
     </AppShell>
   );
 }
+

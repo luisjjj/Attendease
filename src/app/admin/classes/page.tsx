@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -43,8 +44,8 @@ const daysOfWeek: ClassScheduleEntry['dayOfWeek'][] = ["Monday", "Tuesday", "Wed
 
 const scheduleEntrySchema = z.object({
   dayOfWeek: z.enum(daysOfWeek),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
+  startTime: z.string().regex(/^([01]\d|2[0-2]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
+  endTime: z.string().regex(/^([01]\d|2[0-2]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
 });
 
 const classFormSchema = z.object({
@@ -195,8 +196,13 @@ export default function AdminClassesPage() {
                     {form.formState.errors.schedule?.[index]?.endTime && <p className="text-sm text-red-500 mt-1">{form.formState.errors.schedule?.[index]?.endTime?.message}</p>}
                   </div>
                   <div className="col-span-4 sm:col-span-1 flex justify-end">
-                    <Button type="button" variant="destructive" size="sm" onClick={() => fields.length > 1 && remove(index)}>
-                      <Trash2 className="h-4 w-4" /> <span className="sm:hidden ml-1">Remove</span>
+                    <Button 
+                      type="button" 
+                      variant="destructive" 
+                      size="sm" 
+                      onClick={() => fields.length > 1 && remove(index)}
+                    >
+                      <Trash2 className="mr-1 h-3 w-3" /> Remove
                     </Button>
                   </div>
                 </div>
@@ -268,3 +274,4 @@ export default function AdminClassesPage() {
     </AppShell>
   );
 }
+

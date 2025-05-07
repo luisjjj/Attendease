@@ -64,7 +64,7 @@ export default function AbsenceAnalyticsPage() {
   const absenceTypeChartData = Object.entries(absenceByType).map(([name, value]) => ({ name, value }));
 
   const chartConfigAbsences = {
-    absences: { label: "Absences", color: "hsl(var(--chart-destructive))" }, // Using destructive color for absences
+    absences: { label: "Absences", color: "hsl(var(--destructive))" }, // Using destructive color for absences
   };
 
   const mostAbsencesStudent = absencesByStudent.length > 0 ? absencesByStudent[0] : {name: 'N/A', absences: 0};
@@ -121,14 +121,16 @@ export default function AbsenceAnalyticsPage() {
             <CardTitle className="text-sm font-medium">Absence Types Distribution</CardTitle>
             <PieIcon className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
-          <CardContent className="flex justify-center items-center h-[80px]"> {/* Adjusted height */}
+          <CardContent className="flex justify-center items-center h-[120px] pt-2"> {/* Adjusted height & padding */}
              {absenceTypeChartData.length > 0 ? (
-                <ChartContainer config={{}} className="h-[150px] w-full -mt-6"> {/* Reduced height for Pie */}
+                <ChartContainer config={{}} className="h-[100px] w-full"> {/* Adjusted chart height */}
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                        <Pie data={absenceTypeChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={50} labelLine={false}
+                        <Pie data={absenceTypeChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={40} 
+                            labelLine={false}
                             label={({ percent, name }) => `${name.substring(0,3)}: ${(percent * 100).toFixed(0)}%`}
+                            className="text-xs"
                         >
                             {absenceTypeChartData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS_PIE[index % COLORS_PIE.length]} />
