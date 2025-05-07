@@ -70,7 +70,7 @@ export default function ProfilePage() {
   return (
     <AppShell pageTitle="My Profile">
       <div className="flex flex-1 items-center justify-center">
-        <div className="w-full max-w-2xl">
+        <div className="w-full max-w-4xl"> {/* Changed max-w-2xl to max-w-4xl for wider card */}
           <Card className="w-full shadow-xl">
             <CardHeader className="text-center">
               <Avatar className="w-24 h-24 mx-auto mb-4 border-4 border-primary shadow-lg">
@@ -162,3 +162,4 @@ export default function ProfilePage() {
     </AppShell>
   );
 }
+
