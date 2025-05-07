@@ -34,7 +34,7 @@ export default function LandingPage() {
         </Typography>
         
         <Grid container spacing={4} sx={{ maxWidth: '60rem', width: '100%', mb: 8 }}>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={6}>
             <MuiCard sx={{ 
               height: '100%', display: 'flex', flexDirection: 'column',
               boxShadow: 3, 
@@ -74,7 +74,7 @@ export default function LandingPage() {
             </MuiCard>
           </Grid>
 
-          <Grid item xs={12} md={6}>
+          <Grid item xs={6}>
             <MuiCard sx={{ 
               height: '100%', display: 'flex', flexDirection: 'column',
               boxShadow: 3, 
