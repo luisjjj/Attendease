@@ -60,8 +60,8 @@ export default function StudentDashboardPage() {
   
   const updateOverallProgress = (currentAttendance: Record<string, AttendanceRecord['status']>) => {
     const markedClasses = Object.values(currentAttendance).filter(status => status !== 'pending').length;
-    const totalClasses = mockClasses.length;
-    setOverallProgress(totalClasses > 0 ? (markedClasses / totalClasses) * 100 : 0);
+    const totalClassesForToday = mockClasses.filter(isClassTime).length; // Consider only markable classes for progress
+    setOverallProgress(totalClassesForToday > 0 ? (markedClasses / totalClassesForToday) * 100 : 0);
   };
 
   const handleMarkAttendance = (classId: string, status: 'present' | 'absent') => {
@@ -74,13 +74,13 @@ export default function StudentDashboardPage() {
       title: `Attendance Marked for ${classes.find(c => c.id === classId)?.name}`,
       description: `You have been marked as ${status}.`,
       variant: status === 'present' ? 'default' : 'destructive',
-      action: <ToastAction altText="Undo">Undo</ToastAction>, // Example action
+      // action: <ToastAction altText="Undo">Undo</ToastAction>, // Example action
     });
 
-    if (Object.values(newAttendance).every(s => s !== 'pending')) {
+    if (mockClasses.filter(isClassTime).every(c => newAttendance[c.id] && newAttendance[c.id] !== 'pending')) {
       toast({
-        title: "All Classes Marked!",
-        description: "Great job staying on top of your attendance!",
+        title: "All Active Classes Marked!",
+        description: "Great job staying on top of your attendance for today's active classes!",
         duration: 5000,
       });
     }
@@ -97,9 +97,11 @@ export default function StudentDashboardPage() {
   };
 
   const isClassTime = (classItem: Class): boolean => {
-    // This is a simplified check. A more robust solution would parse times and compare.
-    // For this example, we'll assume all classes for today are "markable"
-    // You would integrate with `classItem.schedule` and `currentTime`
+    // This is a simplified check. 
+    // For this example, we'll assume all classes defined in mockClasses are "markable" today
+    // A real implementation would check classItem.schedule against currentTime.
+    // This function needs to be robust to handle different days and times.
+    // For now, let's assume all classes are for today.
     return true; 
   };
 
@@ -108,12 +110,12 @@ export default function StudentDashboardPage() {
     <AppShell pageTitle="My Dashboard">
       <div className="space-y-6">
         <Card>
-          <CardHeader>
+          <CardHeader className="items-center">
             <CardTitle>Overall Attendance Progress</CardTitle>
-            <CardDescription>Track how many classes you've marked attendance for today.</CardDescription>
+            <CardDescription className="text-center">Track how many classes you've marked attendance for today.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <Progress value={overallProgress} className="w-full h-4" />
+          <CardContent className="flex flex-col items-center">
+            <Progress value={overallProgress} className="w-full max-w-md h-4" />
             <p className="text-sm text-muted-foreground mt-2 text-center">{Math.round(overallProgress)}% marked</p>
           </CardContent>
         </Card>
@@ -132,7 +134,7 @@ export default function StudentDashboardPage() {
                   </div>
                   <CardDescription>
                     {classItem.instructor} - {classItem.room} <br/>
-                    {classItem.schedule.map(s => `${s.dayOfWeek} ${s.startTime}-${s.endTime}`).join(', ')}
+                    {classItem.schedule.map(s => `${s.dayOfWeek.substring(0,3)} ${s.startTime}-${s.endTime}`).join(', ')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex-grow">
@@ -148,7 +150,7 @@ export default function StudentDashboardPage() {
                     <>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="destructive" className="w-full sm:w-auto">
+                          <Button variant="destructive" size="sm" className="w-full sm:w-auto">
                             <XCircle className="mr-2 h-4 w-4" /> Mark Absent
                           </Button>
                         </AlertDialogTrigger>
@@ -169,13 +171,14 @@ export default function StudentDashboardPage() {
                       </AlertDialog>
                       <Button 
                         onClick={() => handleMarkAttendance(classItem.id, 'present')}
+                        size="sm"
                         className="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white"
                       >
                         <CheckCircle className="mr-2 h-4 w-4" /> Mark Present
                       </Button>
                     </>
                   ) : (
-                    <Button disabled className="w-full sm:w-auto">
+                    <Button disabled size="sm" className="w-full sm:w-auto">
                        {currentStatus !== 'pending' ? 'Attendance Marked' : 'Not Active Time'}
                     </Button>
                   )}
@@ -187,7 +190,7 @@ export default function StudentDashboardPage() {
         
         {classes.length === 0 && (
           <Card>
-            <CardHeader className="text-center">
+            <CardHeader className="text-center items-center">
               <CardTitle>No Classes Today</CardTitle>
             </CardHeader>
             <CardContent className="text-center">
@@ -203,10 +206,3 @@ export default function StudentDashboardPage() {
     </AppShell>
   );
 }
-
-const ToastAction = ({ altText, children }: { altText: string, children: React.ReactNode }) => (
-  <Button variant="outline" size="sm" onClick={() => console.log('Undo action triggered')}>
-    {children}
-  </Button>
-);
-

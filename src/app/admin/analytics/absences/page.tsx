@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -136,7 +137,7 @@ export default function AbsenceAnalyticsPage() {
                         </PieChart>
                     </ResponsiveContainer>
                 </ChartContainer>
-             ) : ( <p className="text-xs text-muted-foreground">No data</p> )}
+             ) : ( <p className="text-xs text-muted-foreground text-center">No data</p> )}
           </CardContent>
         </Card>
       </div>
@@ -196,3 +197,4 @@ export default function AbsenceAnalyticsPage() {
     </AppShell>
   );
 }
+
