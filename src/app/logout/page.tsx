@@ -1,14 +1,15 @@
-
 "use client";
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase'; // Import auth from your Firebase setup
-import { AppShell } from '@/components/layout/app-shell';
+import { auth } from '@/lib/firebase'; 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+
+// Corresponds to the flag in LoginPage and AuthGuard
+const AUTH_BYPASS_ENABLED = true; 
 
 export default function LogoutPage() {
   const router = useRouter();
@@ -17,12 +18,27 @@ export default function LogoutPage() {
   useEffect(() => {
     const performLogout = async () => {
       try {
+        if (AUTH_BYPASS_ENABLED && typeof window !== 'undefined') {
+          const bypassedRole = sessionStorage.getItem('authBypassedRole');
+          if (bypassedRole) {
+            sessionStorage.removeItem('authBypassedRole');
+            toast({
+              title: "Logged Out (Bypass)",
+              description: `Bypass session for ${bypassedRole} ended.`,
+            });
+            // Proceed to Firebase sign out if there's a chance a real session exists
+            // or simply redirect if only bypass was active.
+          }
+        }
+        
+        // Attempt Firebase sign out regardless, in case a real session exists.
+        // It's safe to call signOut even if no user is signed in.
         await signOut(auth);
         toast({
           title: "Logged Out",
           description: "You have been successfully logged out.",
         });
-        // Clear any local user state if necessary (Firebase AuthProvider handles its own state)
+
       } catch (error) {
         console.error("Error signing out: ", error);
         toast({
@@ -31,9 +47,6 @@ export default function LogoutPage() {
           variant: "destructive",
         });
       } finally {
-        // Redirect to home page after a delay, regardless of success/failure for UX
-        // AuthGuard on other pages will handle redirection if still somehow authenticated
-        // or if trying to access protected routes.
         setTimeout(() => {
           router.push('/'); 
         }, 1500);
@@ -44,8 +57,6 @@ export default function LogoutPage() {
   }, [router, toast]);
 
   return (
-    // AppShell might not be ideal here if it relies on authenticated user data for its header.
-    // For simplicity, we keep it, but a dedicated simple layout might be better.
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-muted/30">
         <Card className="w-full max-w-md text-center shadow-xl">
           <CardHeader>
