@@ -2,13 +2,14 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { UserCircle2, Mail, Edit3, Save, Shield } from 'lucide-react';
+import { UserCircle2, Mail, Edit3, Save, Shield, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,6 +38,7 @@ export default function ProfilePage() {
   const [user, setUser] = useState(mockUser);
   const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<ProfileFormData>({
     resolver: zodResolver(profileFormSchema),
@@ -75,7 +77,7 @@ export default function ProfilePage() {
           backgroundImage: 'repeating-linear-gradient(45deg, hsla(220, 15%, 85%, 0.05), hsla(220, 15%, 85%, 0.05) 1px, transparent 1px, transparent 12px)',
         }}
       >
-        <div className="w-full max-w-5xl p-4 md:p-6 lg:p-8"> {/* Added padding here to ensure card is not at the very edge of the patterned area */}
+        <div className="w-full max-w-2xl p-4 md:p-6 lg:p-8"> {/* Adjusted max-w-2xl for wider card */}
           <Card className="w-full shadow-xl">
             <CardHeader className="text-center">
               <Avatar className="w-24 h-24 mx-auto mb-4 border-4 border-primary shadow-lg">
@@ -100,7 +102,7 @@ export default function ProfilePage() {
                     disabled={!isEditing}
                     className={!isEditing ? "bg-muted/50 border-0" : ""}
                   />
-                  {form.formState.errors.name && <p className="text-sm text-red-500 mt-1">{form.formState.errors.name.message}</p>}
+                  {form.formState.errors.name && <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>}
                 </div>
 
                 <div className="space-y-2">
@@ -114,7 +116,7 @@ export default function ProfilePage() {
                     disabled={!isEditing}
                     className={!isEditing ? "bg-muted/50 border-0" : ""}
                   />
-                  {form.formState.errors.email && <p className="text-sm text-red-500 mt-1">{form.formState.errors.email.message}</p>}
+                  {form.formState.errors.email && <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>}
                 </div>
 
                 {user.role === 'student' && user.studentIdNumber && (
@@ -143,21 +145,26 @@ export default function ProfilePage() {
                 )}
 
 
-                <CardFooter className="flex justify-end gap-2 p-0 pt-6">
-                  {isEditing ? (
-                    <>
-                      <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: user.name, email: user.email }); }}>
-                        Cancel
+                <CardFooter className="flex justify-between items-center p-0 pt-6">
+                  <Button type="button" variant="outline" onClick={() => router.back()}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                  </Button>
+                  <div className="flex gap-2">
+                    {isEditing ? (
+                      <>
+                        <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: user.name, email: user.email }); }}>
+                          Cancel
+                        </Button>
+                        <Button type="submit">
+                          <Save className="mr-2 h-4 w-4" /> Save Changes
+                        </Button>
+                      </>
+                    ) : (
+                      <Button type="button" onClick={() => setIsEditing(true)}>
+                        <Edit3 className="mr-2 h-4 w-4" /> Edit Profile
                       </Button>
-                      <Button type="submit">
-                        <Save className="mr-2 h-4 w-4" /> Save Changes
-                      </Button>
-                    </>
-                  ) : (
-                    <Button type="button" onClick={() => setIsEditing(true)}>
-                      <Edit3 className="mr-2 h-4 w-4" /> Edit Profile
-                    </Button>
-                  )}
+                    )}
+                  </div>
                 </CardFooter>
               </form>
             </CardContent>
