@@ -15,11 +15,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', 
-      // Replicating gradient if MUI's CssBaseline doesn't cover it as desired.
-      // Alternatively, manage via theme.palette.background.default or CssBaseline override.
-      // For now, let's apply a simpler background from the theme.
-      // bgcolor: 'background.default' // This will be applied by CssBaseline
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh'
     }}>
       <Container component="header" sx={{ py: 3 }}>
         <Logo />
@@ -34,7 +30,7 @@ export default function LandingPage() {
         </Typography>
         
         <Grid container spacing={4} sx={{ maxWidth: '60rem', width: '100%', mb: 8 }}>
-          <Grid item xs={6}>
+          <Grid item xs={12} sm={6}>
             <MuiCard sx={{ 
               height: '100%', display: 'flex', flexDirection: 'column',
               boxShadow: 3, 
@@ -74,7 +70,7 @@ export default function LandingPage() {
             </MuiCard>
           </Grid>
 
-          <Grid item xs={6}>
+          <Grid item xs={12} sm={6}>
             <MuiCard sx={{ 
               height: '100%', display: 'flex', flexDirection: 'column',
               boxShadow: 3, 
