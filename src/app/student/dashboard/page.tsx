@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { Class, AttendanceRecord } from '@/types';
+import type { Class, AttendanceRecord, ClassScheduleEntry } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, XCircle, Clock, AlertTriangle, CalendarCheck2, Users, Hourglass } from 'lucide-react';
@@ -52,6 +52,12 @@ export default function StudentDashboardPage() {
     mockAttendanceRecords.forEach(record => {
       initialAttendance[record.classId] = record.status;
     });
+    // Ensure all classes have an initial 'pending' status if not in mockAttendanceRecords
+    mockClasses.forEach(classItem => {
+        if (!initialAttendance[classItem.id]) {
+            initialAttendance[classItem.id] = 'pending';
+        }
+    });
     setAttendance(initialAttendance);
     updateOverallProgress(initialAttendance);
 
@@ -97,13 +103,8 @@ export default function StudentDashboardPage() {
   };
 
   const isClassTime = (classItem: Class): boolean => {
-    if (!currentTime) return false;
-    // This is a simplified check for demonstration.
-    // A real implementation would check classItem.schedule against currentTime,
-    // considering day of week and time ranges.
-    // For now, let's assume all classes are for today and markable for simplicity.
-    const today = currentTime.toLocaleDateString('en-US', { weekday: 'long' }) as ClassScheduleEntry['dayOfWeek'];
-    return classItem.schedule.some(s => s.dayOfWeek === today);
+    // Always return true to make all classes markable for demonstration purposes.
+    return true;
   };
 
 
