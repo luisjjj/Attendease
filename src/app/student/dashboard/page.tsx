@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import type { Class, AttendanceRecord, ClassScheduleEntry } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { CheckCircle, XCircle, Clock, AlertTriangle, CalendarCheck2, Users, Hourglass } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, AlertTriangle, CalendarCheck2, Users, Hourglass, Fingerprint, Loader2 } from 'lucide-react'; // Added Fingerprint and Loader2
 import { Progress } from '@/components/ui/progress';
 import {
   AlertDialog,
@@ -29,11 +29,15 @@ const mockClasses: Class[] = [
   { id: 'phy202', name: 'Physics for Engineers', instructor: 'Prof. Robert Davis', room: 'Lab 2B', schedule: [{ dayOfWeek: 'Tuesday', startTime: '13:00', endTime: '14:30' }, { dayOfWeek: 'Thursday', startTime: '13:00', endTime: '14:30' }] },
   { id: 'cs305', name: 'Data Structures', instructor: 'Dr. Sarah Lee', room: 'CS Building 105', schedule: [{ dayOfWeek: 'Friday', startTime: '11:00', endTime: '12:30' }] },
   { id: 'his100', name: 'World History', instructor: 'Dr. John Smith', room: 'Humanities 210', schedule: [{ dayOfWeek: 'Monday', startTime: '14:00', endTime: '15:30' }] },
+  // Add a mock special event/exam
+  { id: 'exam001', name: 'Midterm Exam - Physics', instructor: 'Prof. Davis', room: 'Exam Hall A', schedule: [{ dayOfWeek: 'Wednesday', startTime: '14:00', endTime: '16:00' }] },
+
 ];
 
 const mockAttendanceRecords: AttendanceRecord[] = [
   { id: 'att1', studentId: 's123', classId: 'math101', date: new Date().toISOString().split('T')[0], status: 'pending' },
   { id: 'att2', studentId: 's123', classId: 'phy202', date: new Date().toISOString().split('T')[0], status: 'pending' },
+  { id: 'att3', studentId: 's123', classId: 'exam001', date: new Date().toISOString().split('T')[0], status: 'pending' },
 ];
 
 
@@ -43,6 +47,7 @@ export default function StudentDashboardPage() {
   const [attendance, setAttendance] = useState<Record<string, AttendanceRecord['status']>>({});
   const [overallProgress, setOverallProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
+  const [biometricLoading, setBiometricLoading] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setCurrentTime(new Date());
@@ -64,7 +69,7 @@ export default function StudentDashboardPage() {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000); // Update time every minute
     return () => clearInterval(timer);
   }, []);
-  
+
   const updateOverallProgress = (currentAttendance: Record<string, AttendanceRecord['status']>) => {
     const markedClasses = Object.values(currentAttendance).filter(status => status !== 'pending').length;
     const totalClassesForToday = mockClasses.filter(isClassTime).length; // Consider only markable classes for progress
@@ -76,6 +81,7 @@ export default function StudentDashboardPage() {
     const newAttendance = { ...attendance, [classId]: status };
     setAttendance(newAttendance);
     updateOverallProgress(newAttendance);
+    setBiometricLoading(prev => ({ ...prev, [classId]: false })); // Stop biometric loading if applicable
 
     toast({
       title: `Attendance Marked for ${classes.find(c => c.id === classId)?.name}`,
@@ -83,15 +89,90 @@ export default function StudentDashboardPage() {
       variant: status === 'present' ? 'default' : 'destructive',
     });
 
+    // Check if all *markable* classes are done
     if (mockClasses.filter(isClassTime).every(c => newAttendance[c.id] && newAttendance[c.id] !== 'pending')) {
-      toast({
-        title: "All Active Classes Marked!",
-        description: "Great job staying on top of your attendance for today's active classes!",
-        duration: 5000,
-      });
+       toast({
+         title: "All Active Classes Marked!",
+         description: "Great job staying on top of your attendance for today's active classes!",
+         duration: 5000,
+       });
     }
   };
-  
+
+  const handleBiometricMarkAttendance = async (classId: string) => {
+     const className = classes.find(c => c.id === classId)?.name || 'this class';
+     setBiometricLoading(prev => ({ ...prev, [classId]: true }));
+
+     // --- WebAuthn Simulation ---
+     // 1. Check for WebAuthn support
+     if (!navigator.credentials || !navigator.credentials.get) {
+       toast({
+         title: 'Biometric Auth Not Supported',
+         description: 'Your browser does not support WebAuthn for biometric authentication.',
+         variant: 'destructive',
+       });
+       setBiometricLoading(prev => ({ ...prev, [classId]: false }));
+       return;
+     }
+
+     try {
+        // 2. Simulate backend challenge fetch (Replace with actual fetch in real app)
+        const challenge = new Uint8Array(32); // Placeholder challenge
+        window.crypto.getRandomValues(challenge);
+
+        // 3. Prepare publicKeyCredentialRequestOptions
+        // In a real app, allowCredentials would come from previously registered credentials
+        const publicKeyCredentialRequestOptions: PublicKeyCredentialRequestOptions = {
+           challenge: challenge,
+           rpId: window.location.hostname, // Important: Must match domain
+           allowCredentials: [], // Needs actual registered credential IDs
+           userVerification: 'preferred', // Request user verification (e.g., fingerprint, face)
+           timeout: 60000,
+        };
+
+       toast({
+         title: 'Biometric Prompt Simulation',
+         description: 'In a real app, your browser would now prompt for Face ID/Fingerprint.',
+       });
+
+       // 4. Simulate navigator.credentials.get() - THIS IS THE SIMULATION PART
+       // In a real app: const credential = await navigator.credentials.get({ publicKey: publicKeyCredentialRequestOptions });
+       // Then, send credential response to backend for verification.
+       await new Promise(resolve => setTimeout(resolve, 2500)); // Simulate delay
+
+       // 5. Simulate successful verification
+       console.log(`Simulated WebAuthn success for class ${classId}`);
+       // Mark attendance as present on successful "authentication"
+       handleMarkAttendance(classId, 'present');
+       toast({
+         title: 'Biometric Attendance Marked (Simulated)',
+         description: `Successfully marked present for ${className} using simulated biometrics.`,
+       });
+
+     } catch (error: any) {
+        console.error('Simulated WebAuthn error:', error);
+        let description = 'An error occurred during biometric authentication.';
+        if (error.name === 'NotAllowedError') {
+           description = 'Biometric authentication was cancelled or timed out.';
+        } else if (error.name === 'SecurityError') {
+            description = 'Biometric authentication failed due to a security policy on this domain.';
+        } else if (!publicKeyCredentialRequestOptions.allowCredentials?.length) {
+           // This specific error is likely in our simulation because we don't have registered credentials
+           description = 'Biometric authentication requires prior registration (simulation limitation).';
+        }
+
+        toast({
+           title: 'Biometric Authentication Failed',
+           description: description,
+           variant: 'destructive',
+        });
+     } finally {
+        setBiometricLoading(prev => ({ ...prev, [classId]: false }));
+     }
+     // --- End WebAuthn Simulation ---
+   };
+
+
   const getClassStatusIcon = (status: AttendanceRecord['status']) => {
     switch (status) {
       case 'present': return <CheckCircle className="text-primary" />;
@@ -112,7 +193,7 @@ export default function StudentDashboardPage() {
     <AppShell pageTitle="My Dashboard">
       <div className="space-y-6">
         <Card>
-          <CardHeader className="items-center border-b">
+          <CardHeader className="items-center border-b pb-4">
             <CardTitle>Overall Attendance Progress</CardTitle>
             <CardDescription className="text-center">Track how many classes you've marked attendance for today.</CardDescription>
           </CardHeader>
@@ -126,6 +207,7 @@ export default function StudentDashboardPage() {
           {classes.map((classItem) => {
             const currentStatus = attendance[classItem.id] || 'pending';
             const isMarkable = isClassTime(classItem) && currentStatus === 'pending';
+            const isLoadingBiometric = biometricLoading[classItem.id];
 
             return (
               <Card key={classItem.id} className="flex flex-col">
@@ -151,7 +233,7 @@ export default function StudentDashboardPage() {
                     <>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="destructive" className="w-full sm:w-auto text-xs px-2 h-8">
+                          <Button variant="destructive" size="sm" className="text-xs px-2 h-8 flex-shrink-0" disabled={isLoadingBiometric}>
                             <XCircle className="mr-1 h-3.5 w-3.5" /> Mark Absent
                           </Button>
                         </AlertDialogTrigger>
@@ -170,11 +252,28 @@ export default function StudentDashboardPage() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
-                      <Button 
+                      <Button
                         onClick={() => handleMarkAttendance(classItem.id, 'present')}
-                        className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 text-xs px-2 h-8"
+                        size="sm"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs px-2 h-8 flex-shrink-0"
+                         disabled={isLoadingBiometric}
                       >
                         <CheckCircle className="mr-1 h-3.5 w-3.5" /> Mark Present
+                      </Button>
+                       {/* Biometric Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs px-2 h-8 flex-shrink-0"
+                        onClick={() => handleBiometricMarkAttendance(classItem.id)}
+                        disabled={isLoadingBiometric}
+                      >
+                        {isLoadingBiometric ? (
+                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                         ) : (
+                          <Fingerprint className="mr-1 h-3.5 w-3.5" />
+                         )}
+                        Biometrics
                       </Button>
                     </>
                   ) : (
@@ -187,7 +286,7 @@ export default function StudentDashboardPage() {
             );
           })}
         </div>
-        
+
         {classes.length === 0 && (
           <Card>
             <CardHeader className="text-center items-center">
