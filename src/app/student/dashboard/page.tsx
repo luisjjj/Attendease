@@ -203,7 +203,7 @@ export default function StudentDashboardPage() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-2"> {/* Changed lg:grid-cols-3 to lg:grid-cols-2 */}
           {classes.map((classItem) => {
             const currentStatus = attendance[classItem.id] || 'pending';
             const isMarkable = isClassTime(classItem) && currentStatus === 'pending';
@@ -228,7 +228,8 @@ export default function StudentDashboardPage() {
                   {currentStatus === 'pending' && isMarkable && <Badge variant="outline">Awaiting Action</Badge>}
                   {currentStatus === 'pending' && !isMarkable && <Badge variant="outline">Upcoming / Past</Badge>}
                 </CardContent>
-                <CardFooter className="flex flex-col sm:flex-row justify-end gap-2 pt-4">
+                {/* Added flex-wrap to allow buttons to wrap on smaller screens */}
+                <CardFooter className="flex flex-col sm:flex-row flex-wrap justify-end gap-2 pt-4">
                   {isMarkable ? (
                     <>
                       <AlertDialog>
