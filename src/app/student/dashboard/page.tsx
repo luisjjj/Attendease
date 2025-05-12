@@ -130,7 +130,7 @@ export default function StudentDashboardPage() {
         const publicKeyCredentialRequestOptions: PublicKeyCredentialRequestOptions = {
            challenge: challenge,
            rpId: window.location.hostname, // Must match the domain where the app is hosted
-           // allowCredentials: [], // In a real app, this would come from your backend for the logged-in user. Leaving it empty might trigger a generic prompt or fail immediately.
+           // allowCredentials: [], // Intentionally empty for demonstration. No prior registration is assumed.
            userVerification: 'preferred', // Request biometric/PIN verification
            timeout: 60000, // 60 seconds timeout
         };
@@ -141,23 +141,23 @@ export default function StudentDashboardPage() {
        });
 
        // 4. Call navigator.credentials.get() - This triggers the browser's biometric prompt.
-       //    NOTE: Without prior registration, this call is expected to fail (e.g., throw NotAllowedError).
+       //    NOTE: Without prior registration, this call is expected to fail (e.g., throw NotAllowedError or SecurityError).
        //    We will catch this error but proceed to mark attendance as "present" to simulate
        //    the UI flow, acknowledging the user *attempted* the biometric check.
        //    A real implementation requires a backend to verify the assertion response.
        const credential = await navigator.credentials.get({ publicKey: publicKeyCredentialRequestOptions });
 
-       // 5. Handle successful authentication (REAL SCENARIO)
-       //    If credential is not null, it means the user successfully authenticated.
-       //    You would send the credential object (assertion response) to your backend for verification.
+       // 5. Handle *potential* successful authentication (REAL SCENARIO - but skipped verification)
+       //    If credential is not null, it means the user successfully authenticated according to the browser.
+       //    Normally, you'd send this to the backend. Here, we just log and proceed.
        console.log('WebAuthn assertion successful (raw credential):', credential);
-       // --> SEND credential TO BACKEND FOR VERIFICATION HERE <--
+       // --> SEND credential TO BACKEND FOR VERIFICATION HERE (SKIPPED FOR DEMO) <--
 
-       // For this example, since we lack backend verification, we assume success if no error was thrown *before* this point.
+       // For this example, assume success if no error was thrown.
        handleMarkAttendance(classId, 'present');
        toast({
-         title: 'Biometric Attendance Recorded (Simulated Verification)',
-         description: `Successfully marked present for ${className}. Backend verification would be needed in a real app.`,
+         title: 'Biometric Attendance Recorded (Simulated)',
+         description: `Successfully marked present for ${className} after biometric prompt. No actual verification performed.`,
        });
 
      } catch (error: any) {
@@ -165,10 +165,10 @@ export default function StudentDashboardPage() {
         let description = 'An error occurred during biometric authentication.';
         let title = 'Biometric Authentication Failed';
 
+        // ** KEY CHANGE: Treat NotAllowedError (user cancelled, timeout, no keys) as UI success **
         if (error.name === 'NotAllowedError') {
-           description = 'Authentication was cancelled, timed out, or no matching credentials were found (registration might be required).';
+           description = 'Authentication was cancelled, timed out, or no matching credentials were found (as expected in demo).';
            title = 'Biometric Authentication Attempted';
-           // ** KEY CHANGE: Treat NotAllowedError (common without registration) as UI success **
            // The user interacted with the prompt (or it failed because no keys were found).
            // We proceed to mark attendance for demonstration purposes.
            handleMarkAttendance(classId, 'present');
@@ -178,15 +178,18 @@ export default function StudentDashboardPage() {
              variant: 'default', // Use default variant as we are proceeding positively
            });
         } else if (error.name === 'SecurityError') {
-            description = 'Biometric authentication failed due to a security policy on this domain or browser setting.';
-             toast({ title: title, description: description, variant: 'destructive' });
+            description = 'Biometric authentication failed due to a security policy on this domain or browser setting. Marking present anyway for demo.';
+            // Still mark present for demo purposes, but acknowledge the security error.
+            handleMarkAttendance(classId, 'present');
+            toast({ title: title, description: description, variant: 'default' });
         } else {
-           // Other unexpected errors
+           // Other unexpected errors - Treat as failure, don't mark attendance.
             description = `Unexpected error: ${error.message}`;
             toast({ title: title, description: description, variant: 'destructive' });
         }
 
      } finally {
+        // Ensure loading state is always reset
         setBiometricLoading(prev => ({ ...prev, [classId]: false }));
      }
      // --- End WebAuthn Integration ---
@@ -212,7 +215,7 @@ export default function StudentDashboardPage() {
   return (
     <AppShell pageTitle="My Dashboard">
       <div className="space-y-6">
-        <Card className="hover:shadow-lg transition-shadow duration-300">
+        <Card className="hover:shadow-lg transition-shadow duration-300 ease-in-out">
           <CardHeader className="items-center border-b pb-4">
             <CardTitle>Overall Attendance Progress</CardTitle>
             <CardDescription className="text-center">Track how many classes you've marked attendance for today.</CardDescription>
@@ -315,7 +318,7 @@ export default function StudentDashboardPage() {
         </div>
 
         {classes.length === 0 && (
-          <Card className="hover:shadow-lg transition-shadow duration-300">
+          <Card className="hover:shadow-lg transition-shadow duration-300 ease-in-out">
             <CardHeader className="text-center items-center">
               <CardTitle>No Classes Today</CardTitle>
             </CardHeader>
@@ -332,3 +335,6 @@ export default function StudentDashboardPage() {
     </AppShell>
   );
 }
+
+
+    
