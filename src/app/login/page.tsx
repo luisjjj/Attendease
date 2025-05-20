@@ -1,11 +1,12 @@
+
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-// Firebase auth imports are removed as we are bypassing actual authentication
-// import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-// import { auth } from '@/lib/firebase';
-// import { useAuth } from '@/providers/firebase-auth-provider'; // useAuth might still be used if other parts of the page rely on it
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { auth, db } from '@/lib/firebase';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { useAuth } from '@/providers/firebase-auth-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,70 +16,127 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Logo } from '@/components/common/logo';
 
-// Flag to enable auth bypass. In a real scenario, this might be an environment variable.
-const AUTH_BYPASS_ENABLED = true; 
-
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // const { user, loading: authLoading } = useAuth(); // Not strictly needed if we always bypass from here
+  const { user, loading: authLoading, role: authRole } = useAuth();
 
-  const [email, setEmail] = useState(''); // Kept for UI, not used for auth
-  const [password, setPassword] = useState(''); // Kept for UI, not used for auth
+  const [name, setName] = useState(''); // For signup
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false); // UI toggle for sign-in/sign-up form appearance
+  const [isSignUp, setIsSignUp] = useState(false);
 
-  const role = searchParams.get('role') || 'student'; // Default to student
+  const roleParam = searchParams.get('role') || 'student'; // Default to student if not specified
   const redirectPath = searchParams.get('redirect');
 
-  // useEffect for redirecting already logged-in users is removed as we are bypassing.
-  // AuthGuard will handle redirection if user somehow lands here while "logged in" (bypassed or real).
+  useEffect(() => {
+    if (!authLoading && user) {
+      // User is already logged in. Determine where to redirect.
+      const targetDashboard = authRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+      router.push(redirectPath || targetDashboard);
+    }
+  }, [user, authLoading, authRole, router, redirectPath]);
+
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setIsLoading(true);
     setError(null);
 
-    if (AUTH_BYPASS_ENABLED) {
-      // Simulate a successful login attempt and navigate
-      // Store a flag to indicate authentication is bypassed for AuthGuard
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('authBypassedRole', role);
-      }
-      const targetPath = redirectPath || (role === 'admin' ? '/admin/dashboard' : '/student/dashboard');
-      router.push(targetPath);
-      // No need to setIsLoading(false) as navigation will occur.
-      return;
-    }
+    const targetRole = (roleParam === 'admin' ? 'admin' : 'student') as 'admin' | 'student';
 
-    // Original Firebase authentication logic (currently disabled by AUTH_BYPASS_ENABLED check)
-    // try {
-    //   if (isSignUp) {
-    //     await createUserWithEmailAndPassword(auth, email, password);
-    //   } else {
-    //     await signInWithEmailAndPassword(auth, email, password);
-    //   }
-    //   const targetPath = redirectPath || (role === 'admin' ? '/admin/dashboard' : '/student/dashboard');
-    //   router.push(targetPath);
-    // } catch (e: any) {
-    //   setError(e.message || 'An unexpected error occurred.');
-    // } finally {
-    //   setIsLoading(false);
-    // }
+    try {
+      if (isSignUp) {
+        if (!name.trim()) {
+          setError("Please enter your name.");
+          setIsLoading(false);
+          return;
+        }
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const newUser = userCredential.user;
+        await updateProfile(newUser, { displayName: name });
+
+        // Store user role and basic info in Firestore
+        const userDocRef = doc(db, "users", newUser.uid);
+        await setDoc(userDocRef, {
+          uid: newUser.uid,
+          email: newUser.email,
+          displayName: name,
+          role: targetRole, // Use the role from URL param for signup
+        });
+        
+        // After signup, Firebase automatically signs the user in.
+        // The useAuth hook will pick up the new user and role,
+        // then the useEffect above will redirect.
+        // Or, we can redirect explicitly:
+        const targetPath = redirectPath || (targetRole === 'admin' ? '/admin/dashboard' : '/student/dashboard');
+        router.push(targetPath);
+
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+        // Successful sign-in. Firebase onAuthStateChanged will trigger,
+        // and the useAuth hook will update. The useEffect will handle redirection.
+        // To be more explicit or if there's a delay:
+        // We need to fetch the role post-login to ensure correct dashboard redirection
+        // if redirectPath is not set.
+        if (auth.currentUser && !redirectPath) {
+          const userDocRef = doc(db, "users", auth.currentUser.uid);
+          const userDocSnap = await getDoc(userDocRef);
+          let loggedInUserRole = targetRole; // Fallback to role from URL if Firestore is slow/fails
+          if (userDocSnap.exists()) {
+            loggedInUserRole = userDocSnap.data().role as 'admin' | 'student';
+          }
+          const targetDashboard = loggedInUserRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+          router.push(targetDashboard);
+        } else if (redirectPath) {
+           router.push(redirectPath);
+        }
+        // If user is already being redirected by useEffect, this explicit push might be redundant
+        // but ensures navigation if useEffect hasn't fired yet.
+      }
+    } catch (e: any) {
+      let friendlyMessage = "An unexpected error occurred.";
+      if (e.code) {
+        switch (e.code) {
+          case "auth/invalid-email":
+            friendlyMessage = "The email address is not valid.";
+            break;
+          case "auth/user-disabled":
+            friendlyMessage = "This user account has been disabled.";
+            break;
+          case "auth/user-not-found":
+            friendlyMessage = "No user found with this email.";
+            break;
+          case "auth/wrong-password":
+            friendlyMessage = "Incorrect password. Please try again.";
+            break;
+          case "auth/email-already-in-use":
+            friendlyMessage = "This email is already registered. Please sign in or use a different email.";
+            break;
+          case "auth/weak-password":
+            friendlyMessage = "The password is too weak. It must be at least 6 characters long.";
+            break;
+          default:
+            friendlyMessage = e.message;
+        }
+      }
+      setError(friendlyMessage);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  // Initial loading screen (e.g. if useAuth() was still performing initial check)
-  // Can be simplified if useAuth() is fully removed from this page's direct logic.
-  // For now, assume it might be needed for other page elements.
-  // if (authLoading && !AUTH_BYPASS_ENABLED) { 
-  //   return (
-  //     <div className="flex h-screen w-full items-center justify-center bg-background">
-  //       <Loader2 className="h-16 w-16 animate-spin text-primary" />
-  //     </div>
-  //   );
-  // }
-
+  if (authLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+      </div>
+    );
+  }
+  // If user is logged in and not loading, useEffect will redirect.
+  // So, we only render the form if user is null (or if redirection hasn't happened yet).
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
@@ -91,12 +149,25 @@ export default function LoginPage() {
             {isSignUp ? 'Create Account' : 'Welcome Back!'}
           </CardTitle>
           <CardDescription>
-            {isSignUp ? `Sign up for ${role === 'admin' ? 'Admin' : 'Student'} Portal` : `Sign in to your ${role === 'admin' ? 'Admin' : 'Student'} Portal`}
-            {AUTH_BYPASS_ENABLED && " (Auth Bypassed)"}
+            {isSignUp ? `Sign up for ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal` : `Sign in to your ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal`}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
+            {isSignUp && (
+              <div className="space-y-2">
+                <Label htmlFor="name">Full Name</Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Your Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -128,7 +199,7 @@ export default function LoginPage() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button type="submit" className="w-full" disabled={isLoading || authLoading}>
               {isLoading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : isSignUp ? (
@@ -136,12 +207,12 @@ export default function LoginPage() {
               ) : (
                 <LogIn className="mr-2 h-4 w-4" />
               )}
-              {isLoading ? 'Processing...' : (isSignUp ? 'Sign Up' : (AUTH_BYPASS_ENABLED ? `Go to ${role} Dashboard` : 'Sign In'))}
+              {isLoading ? 'Processing...' : (isSignUp ? 'Sign Up' : 'Sign In')}
             </Button>
           </form>
         </CardContent>
         <CardFooter className="flex-col items-center gap-2">
-           <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} disabled={isLoading}>
+           <Button variant="link" onClick={() => { setIsSignUp(!isSignUp); setError(null); }} disabled={isLoading}>
             {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
           </Button>
           <Link href="/" passHref>

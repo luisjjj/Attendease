@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect } from 'react';
@@ -8,9 +9,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-// Corresponds to the flag in LoginPage and AuthGuard
-const AUTH_BYPASS_ENABLED = true; 
-
 export default function LogoutPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -18,27 +16,11 @@ export default function LogoutPage() {
   useEffect(() => {
     const performLogout = async () => {
       try {
-        if (AUTH_BYPASS_ENABLED && typeof window !== 'undefined') {
-          const bypassedRole = sessionStorage.getItem('authBypassedRole');
-          if (bypassedRole) {
-            sessionStorage.removeItem('authBypassedRole');
-            toast({
-              title: "Logged Out (Bypass)",
-              description: `Bypass session for ${bypassedRole} ended.`,
-            });
-            // Proceed to Firebase sign out if there's a chance a real session exists
-            // or simply redirect if only bypass was active.
-          }
-        }
-        
-        // Attempt Firebase sign out regardless, in case a real session exists.
-        // It's safe to call signOut even if no user is signed in.
         await signOut(auth);
         toast({
           title: "Logged Out",
           description: "You have been successfully logged out.",
         });
-
       } catch (error) {
         console.error("Error signing out: ", error);
         toast({
@@ -47,8 +29,10 @@ export default function LogoutPage() {
           variant: "destructive",
         });
       } finally {
+        // Redirect to login page after a short delay
+        // The AuthGuard will also handle redirection if the user tries to access protected routes.
         setTimeout(() => {
-          router.push('/'); 
+          router.push('/login'); 
         }, 1500);
       }
     };

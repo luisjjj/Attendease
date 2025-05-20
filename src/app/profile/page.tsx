@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -13,9 +14,11 @@ import { useToast } from '@/hooks/use-toast';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useAuth } from '@/providers/firebase-auth-provider';
-import { updateProfile, updateEmail, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { useAuth, type UserProfile as AuthUserProfile } from '@/providers/firebase-auth-provider';
+import { updateProfile as updateFirebaseAuthProfile, updateEmail, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { auth, db } from '@/lib/firebase';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -24,19 +27,12 @@ const profileFormSchema = z.object({
 
 type ProfileFormData = z.infer<typeof profileFormSchema>;
 
-// WARNING: Setting this to true allows profile page to render with mock data if Firebase user is null.
-// This is for development/testing when bypassing actual Firebase authentication.
-const AUTH_BYPASS_ENABLED = true; 
-
 export default function ProfilePage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, userProfile, role: authRole, updateUserProfileInContext } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
   const [currentPasswordForEmailChange, setCurrentPasswordForEmailChange] = useState('');
-  const [isBypassActive, setIsBypassActive] = useState(false);
-  const [bypassedRole, setBypassedRole] = useState<string | null>(null);
-
 
   const form = useForm<ProfileFormData>({
     resolver: zodResolver(profileFormSchema),
@@ -47,83 +43,109 @@ export default function ProfilePage() {
   });
   
   useEffect(() => {
-    let bypassRoleCheck = null;
-    if (typeof window !== 'undefined' && AUTH_BYPASS_ENABLED) {
-      bypassRoleCheck = sessionStorage.getItem('authBypassedRole');
-      setBypassedRole(bypassRoleCheck);
-      if (bypassRoleCheck) {
-        setIsBypassActive(true);
-      }
-    }
-
-    if (user) {
-      setIsBypassActive(false); // Real user takes precedence
+    if (userProfile) {
       form.reset({ 
-        name: user.displayName || '', 
-        email: user.email || '' 
+        name: userProfile.displayName || '', 
+        email: userProfile.email || '' 
       });
-    } else if (AUTH_BYPASS_ENABLED && bypassRoleCheck) {
-      // If bypassing and no real user, use mock data
-      form.reset({
-        name: bypassRoleCheck === 'admin' ? 'Bypassed Admin' : 'Bypassed Student',
-        email: bypassRoleCheck === 'admin' ? 'admin-bypass@example.com' : 'student-bypass@example.com',
-      });
+    } else if (user && !userProfile && !authLoading) { // User exists in auth, but profile not yet in context (e.g. just signed up)
+        form.reset({
+            name: user.displayName || '',
+            email: user.email || '',
+        });
     }
-    // If not bypassing and no user, AuthGuard should handle redirection.
-    // This effect resets form when editing state or user/bypass state changes.
-  }, [user, form, isEditing, bypassedRole]);
+  }, [userProfile, user, authLoading, form, isEditing]);
 
 
   const getInitials = (name?: string | null) => {
     if (!name) return 'U';
     const names = name.split(' ');
-    if (names.length === 1) return names[0].substring(0, 2).toUpperCase();
-    return names[0][0].toUpperCase() + names[names.length - 1][0].toUpperCase();
+    if (names.length === 1 && names[0]) return names[0].substring(0, 2).toUpperCase();
+    if (names.length > 1 && names[0] && names[names.length - 1]) {
+      return names[0][0].toUpperCase() + names[names.length - 1][0].toUpperCase();
+    }
+    return 'U';
   };
 
   const onSubmit = async (data: ProfileFormData) => {
-    if (isBypassActive) {
-      toast({ title: "Read-only Mode", description: "Profile updates are disabled in bypass mode.", variant: "default" });
-      setIsEditing(false);
-      return;
-    }
-
     if (!auth.currentUser) {
       toast({ title: "Error", description: "No user logged in.", variant: "destructive" });
       return;
     }
 
+    setIsLoadingForm(true); // Start loading for form submission
+
     try {
-      if (data.name !== auth.currentUser.displayName) {
-        await updateProfile(auth.currentUser, { displayName: data.name });
+      let profileUpdated = false;
+      const currentFbUser = auth.currentUser;
+      const updatesForFirestore: Partial<AuthUserProfile> = {};
+
+      if (data.name !== (userProfile?.displayName || currentFbUser.displayName)) {
+        await updateFirebaseAuthProfile(currentFbUser, { displayName: data.name });
+        updatesForFirestore.displayName = data.name;
+        profileUpdated = true;
       }
-      if (data.email !== auth.currentUser.email) {
+
+      if (data.email !== (userProfile?.email || currentFbUser.email)) {
         if (!currentPasswordForEmailChange) {
           toast({ title: "Email Change Failed", description: "Current password needed to change email.", variant: "destructive" });
+          setIsLoadingForm(false);
           return;
         }
-        const credential = EmailAuthProvider.credential(auth.currentUser.email!, currentPasswordForEmailChange);
-        await reauthenticateWithCredential(auth.currentUser, credential);
-        await updateEmail(auth.currentUser, data.email);
+        if (!currentFbUser.email) { // Should not happen if email is used for login
+            toast({ title: "Error", description: "Current user email not found for reauthentication.", variant: "destructive" });
+            setIsLoadingForm(false);
+            return;
+        }
+        const credential = EmailAuthProvider.credential(currentFbUser.email, currentPasswordForEmailChange);
+        await reauthenticateWithCredential(currentFbUser, credential);
+        await updateEmail(currentFbUser, data.email);
+        updatesForFirestore.email = data.email;
         setCurrentPasswordForEmailChange('');
+        profileUpdated = true;
       }
       
-      toast({
-        title: "Profile Updated",
-        description: "Your profile information has been successfully updated.",
-      });
+      if (Object.keys(updatesForFirestore).length > 0) {
+        const userDocRef = doc(db, "users", currentFbUser.uid);
+        await setDoc(userDocRef, updatesForFirestore, { merge: true });
+        updateUserProfileInContext(updatesForFirestore); // Update context
+      }
+      
+      if(profileUpdated) {
+        toast({
+          title: "Profile Updated",
+          description: "Your profile information has been successfully updated.",
+        });
+      } else {
+        toast({
+          title: "No Changes",
+          description: "No changes were made to your profile.",
+        });
+      }
       setIsEditing(false);
     } catch (error: any) {
       console.error("Profile update error:", error);
+      let friendlyMessage = "Could not update profile. Please try again.";
+      if (error.code === "auth/wrong-password") {
+        friendlyMessage = "Incorrect current password. Email not updated.";
+      } else if (error.code === "auth/requires-recent-login") {
+        friendlyMessage = "This operation is sensitive and requires recent authentication. Please log out and log back in.";
+      } else if (error.code) {
+        friendlyMessage = error.message;
+      }
       toast({
         title: "Update Failed",
-        description: error.message || "Could not update profile. Please try again.",
+        description: friendlyMessage,
         variant: "destructive",
       });
+    } finally {
+        setIsLoadingForm(false); // Stop loading for form submission
     }
   };
+  
+  const [isLoadingForm, setIsLoadingForm] = useState(false); // For form submission specifically
 
-  if (authLoading && !isBypassActive) { // Show loader if Firebase is loading and not in an active bypass state
+  if (authLoading) {
     return (
       <AppShell pageTitle="My Profile">
         <div className="flex flex-1 items-center justify-center">
@@ -133,20 +155,7 @@ export default function ProfilePage() {
     );
   }
 
-  // AuthGuard should handle redirection if !user and not bypassing.
-  // This page handles display for bypass mode.
-  
-  const displayUser = user || (isBypassActive ? {
-    displayName: bypassedRole === 'admin' ? 'Bypassed Admin' : 'Bypassed Student',
-    email: bypassedRole === 'admin' ? 'admin-bypass@example.com' : 'student-bypass@example.com',
-    photoURL: null,
-    uid: bypassedRole === 'admin' ? 'mock-admin-uid' : 'mock-student-uid',
-  } : null);
-
-
-  if (!displayUser && !authLoading) { // Should be caught by AuthGuard, but as a fallback
-    // This might indicate an issue if reached, means neither user nor bypass is active.
-    // AuthGuard might redirect, or we can show a message.
+  if (!user && !authLoading) { // Should be caught by AuthGuard
     return (
       <AppShell pageTitle="My Profile">
         <div className="flex flex-1 items-center justify-center">
@@ -161,8 +170,8 @@ export default function ProfilePage() {
     );
   }
   
-  const currentDisplayName = displayUser?.displayName || (isBypassActive ? (bypassedRole === 'admin' ? 'Bypassed Admin' : 'Bypassed Student') : "User");
-  const currentEmail = displayUser?.email || (isBypassActive ? (bypassedRole === 'admin' ? 'admin-bypass@example.com' : 'student-bypass@example.com') : "user@example.com");
+  const currentDisplayName = userProfile?.displayName || user?.displayName || "User";
+  const currentEmail = userProfile?.email || user?.email || "user@example.com";
 
 
   return (
@@ -177,13 +186,13 @@ export default function ProfilePage() {
           <Card className="w-full shadow-xl">
             <CardHeader className="text-center">
               <Avatar className="w-24 h-24 mx-auto mb-4 border-4 border-primary shadow-lg">
-                <AvatarImage src={displayUser?.photoURL || `https://picsum.photos/seed/${displayUser?.uid || 'bypass'}/200/200`} alt={currentDisplayName} data-ai-hint="profile photo"/>
+                <AvatarImage src={user?.photoURL || `https://picsum.photos/seed/${user?.uid || 'defaultUser'}/200/200`} alt={currentDisplayName} data-ai-hint="profile photo"/>
                 <AvatarFallback className="text-3xl">{getInitials(currentDisplayName)}</AvatarFallback>
               </Avatar>
               <CardTitle className="text-3xl">{currentDisplayName}</CardTitle>
               <CardDescription className="flex items-center justify-center">
                 <Shield className="h-4 w-4 mr-1 text-muted-foreground" />
-                 {isBypassActive ? `Bypassed ${bypassedRole}` : 'Verified User'}
+                 {authRole ? `${authRole.charAt(0).toUpperCase() + authRole.slice(1)} Account` : 'Verified User'}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -195,8 +204,8 @@ export default function ProfilePage() {
                   <Input
                     id="name"
                     {...form.register("name")}
-                    disabled={!isEditing || isBypassActive}
-                    className={(!isEditing || isBypassActive) ? "bg-muted/50 border-0" : ""}
+                    disabled={!isEditing || isLoadingForm}
+                    className={(!isEditing) ? "bg-muted/50 border-0" : ""}
                   />
                   {form.formState.errors.name && <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>}
                 </div>
@@ -209,12 +218,12 @@ export default function ProfilePage() {
                     id="email"
                     type="email"
                     {...form.register("email")}
-                    disabled={!isEditing || isBypassActive}
-                    className={(!isEditing || isBypassActive) ? "bg-muted/50 border-0" : ""}
+                    disabled={!isEditing || isLoadingForm}
+                    className={(!isEditing) ? "bg-muted/50 border-0" : ""}
                   />
                   {form.formState.errors.email && <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>}
                 </div>
-                 {isEditing && form.getValues("email") !== currentEmail && !isBypassActive && (
+                 {isEditing && form.getValues("email") !== currentEmail && (
                   <div className="space-y-2">
                       <Label htmlFor="currentPassword">Current Password (to change email)</Label>
                       <Input 
@@ -223,36 +232,38 @@ export default function ProfilePage() {
                         placeholder="Enter current password"
                         value={currentPasswordForEmailChange}
                         onChange={(e) => setCurrentPasswordForEmailChange(e.target.value)}
+                        disabled={isLoadingForm}
                        />
                   </div>
                 )}
 
-                {isEditing && !isBypassActive && (
+                {/* Password change functionality can be added here if desired */}
+                {/* 
+                {isEditing && (
                   <div className="space-y-2">
                       <Label htmlFor="newPassword">New Password (Optional)</Label>
                       <Input id="newPassword" type="password" placeholder="Leave blank to keep current password" />
-                      {/* <p className="text-xs text-muted-foreground">Password change functionality requires re-authentication.</p> */}
                   </div>
                 )}
-                 {isBypassActive && isEditing && <p className="text-sm text-accent text-center">Profile editing is disabled in bypass mode.</p>}
-
+                */}
 
                 <CardFooter className="flex justify-between items-center p-0 pt-6">
-                  <Button type="button" variant="outline" onClick={() => router.back()}>
+                  <Button type="button" variant="outline" onClick={() => router.back()} disabled={isLoadingForm}>
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                   </Button>
                   <div className="flex gap-2">
                     {isEditing ? (
                       <>
-                        <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: currentDisplayName, email: currentEmail }); setCurrentPasswordForEmailChange(''); }}>
+                        <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: currentDisplayName, email: currentEmail }); setCurrentPasswordForEmailChange(''); }} disabled={isLoadingForm}>
                           Cancel
                         </Button>
-                        <Button type="submit" disabled={isBypassActive}>
-                          <Save className="mr-2 h-4 w-4" /> Save Changes
+                        <Button type="submit" disabled={isLoadingForm}>
+                          {isLoadingForm ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" /> }
+                           {isLoadingForm ? 'Saving...' : 'Save Changes'}
                         </Button>
                       </>
                     ) : (
-                      <Button type="button" onClick={() => setIsEditing(true)}>
+                      <Button type="button" onClick={() => setIsEditing(true)} disabled={isLoadingForm}>
                         <Edit3 className="mr-2 h-4 w-4" /> Edit Profile
                       </Button>
                     )}
@@ -266,3 +277,4 @@ export default function ProfilePage() {
     </AppShell>
   );
 }
+

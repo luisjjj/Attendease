@@ -1,22 +1,36 @@
+
 'use client';
 
 import type { ReactNode } from 'react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { onAuthStateChanged, updateProfile } from 'firebase/auth';
+import { auth, db } from '@/lib/firebase';
 import { Loader2 } from 'lucide-react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  // role: 'student' | 'admin' | null; // For future role based access
+  role: 'student' | 'admin' | null;
+  userProfile: UserProfile | null; // Add userProfile to context
+  updateUserProfileInContext: (profile: Partial<UserProfile>) => void; // Function to update context
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  role: 'student' | 'admin' | null;
+  // Add any other profile fields you might store
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
-  // role: null,
+  role: null,
+  userProfile: null,
+  updateUserProfileInContext: () => {},
 });
 
 export const useAuth = () => {
@@ -27,54 +41,70 @@ export const useAuth = () => {
   return context;
 };
 
-// WARNING: Setting this to true can affect how the initial loading state is handled.
-// This is for development/testing when bypassing actual Firebase authentication.
-const AUTH_BYPASS_ENABLED = true;
-
 export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  // const [role, setRole] = useState<'student' | 'admin' | null>(null);
-  const [isBypassSessionActive, setIsBypassSessionActive] = useState(false);
+  const [role, setRole] = useState<'student' | 'admin' | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+
+  const updateUserProfileInContext = (profileUpdate: Partial<UserProfile>) => {
+    setUserProfile(prevProfile => prevProfile ? { ...prevProfile, ...profileUpdate } : null);
+    if (auth.currentUser && profileUpdate.displayName !== undefined && auth.currentUser.displayName !== profileUpdate.displayName) {
+      updateProfile(auth.currentUser, { displayName: profileUpdate.displayName }).catch(error => {
+        console.error("Error updating displayName in Firebase Auth from context update:", error);
+      });
+    }
+  };
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && AUTH_BYPASS_ENABLED) {
-      if (sessionStorage.getItem('authBypassedRole')) {
-        setIsBypassSessionActive(true);
-        // If bypass is active, we might not want to wait for Firebase,
-        // or we can set loading to false sooner.
-        // For now, Firebase will still attempt to init, but AuthGuard will handle bypass.
-      }
-    }
-
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
-      // if (firebaseUser) {
-      //   const tokenResult = await firebaseUser.getIdTokenResult();
-      //   setRole(tokenResult.claims.role as 'student' | 'admin' || null);
-      // } else {
-      //   setRole(null);
-      // }
+      if (firebaseUser) {
+        const userDocRef = doc(db, "users", firebaseUser.uid);
+        try {
+          const userDocSnap = await getDoc(userDocRef);
+          if (userDocSnap.exists()) {
+            const userData = userDocSnap.data() as UserProfile;
+            setRole(userData.role);
+            setUserProfile(userData);
+             // Sync Firebase Auth display name if it's different from Firestore or null
+            if (firebaseUser.displayName !== userData.displayName && userData.displayName) {
+              await updateProfile(firebaseUser, { displayName: userData.displayName });
+              // Refresh user to get updated Firebase Auth profile (optional, but good practice)
+              // This might cause a re-render, handle carefully if it causes issues
+              // setUser(auth.currentUser); // Re-fetch user with updated profile
+            }
+          } else {
+            // This case might happen if a user exists in Auth but not in Firestore (e.g. manual deletion)
+            // Or if signup process was interrupted before Firestore write.
+            console.warn("User document not found in Firestore for UID:", firebaseUser.uid);
+            setRole(null); // Or a default role / trigger a profile completion step
+            setUserProfile(null);
+          }
+        } catch (error) {
+            console.error("Error fetching user role from Firestore:", error);
+            setRole(null);
+            setUserProfile(null);
+        }
+      } else {
+        setRole(null);
+        setUserProfile(null);
+      }
       setLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
-  // If auth bypass is enabled and a bypass session is active,
-  // we might not need to show a global loader here, as AuthGuard will let content through.
-  // However, Firebase is still initializing, so `user` will be null initially.
-  // The `loading` state here primarily reflects Firebase's auth state loading.
-  if (loading && !isBypassSessionActive) { // Only show loader if Firebase is loading AND not in an active bypass session.
+  if (loading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
       </div>
     );
   }
-  // If loading is false, OR if bypass session is active, render children.
-  // AuthGuard will then determine access based on actual `user` or `sessionStorage.getItem('authBypassedRole')`.
+
   return (
-    <AuthContext.Provider value={{ user, loading /*, role */ }}>
+    <AuthContext.Provider value={{ user, loading, role, userProfile, updateUserProfileInContext }}>
       {children}
     </AuthContext.Provider>
   );

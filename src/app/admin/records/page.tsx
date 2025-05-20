@@ -27,9 +27,9 @@ import { cn } from '@/lib/utils';
 
 // Mock data - replace with API calls
 const mockStudents: Student[] = [
-  { id: 's001', name: 'Alice Wonderland', email: 'alice@example.com', studentIdNumber: 'S1001' },
-  { id: 's002', name: 'Bob The Builder', email: 'bob@example.com', studentIdNumber: 'S1002' },
-  { id: 's003', name: 'Charlie Brown', email: 'charlie@example.com', studentIdNumber: 'S1003' },
+  { id: 's001', name: 'Awar Beston', email: 'awar@gmail.com', studentIdNumber: 'S1001' },
+  { id: 's002', name: 'Bob Reynolds', email: 'bob669@gmail.com', studentIdNumber: 'S1002' },
+  { id: 's003', name: 'Atetan Gabriel', email: 'atetan123@gmail.com', studentIdNumber: 'S1003' },
 ];
 
 const mockClasses: Class[] = [
