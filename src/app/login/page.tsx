@@ -3,123 +3,92 @@
 
 import { useState, type FormEvent, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useAuth } from '@/providers/firebase-auth-provider';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { AlertCircle, Loader2, LogIn } from 'lucide-react'; // UserPlus removed
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Logo } from '@/components/common/logo';
+
+// Simple SVG for Google Icon
+const GoogleIcon = () => (
+  <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+    <path d="M1 1h22v22H1z" fill="none"/>
+  </svg>
+);
+
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, role: authRole } = useAuth();
 
-  const [name, setName] = useState(''); // For signup
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
 
   const roleParam = searchParams.get('role') || 'student'; // Default to student if not specified
   const redirectPath = searchParams.get('redirect');
 
   useEffect(() => {
     if (!authLoading && user) {
-      // User is already logged in. Determine where to redirect.
       const targetDashboard = authRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
       router.push(redirectPath || targetDashboard);
     }
   }, [user, authLoading, authRole, router, redirectPath]);
 
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleGoogleSignIn = async () => {
     setIsLoading(true);
     setError(null);
-
+    const provider = new GoogleAuthProvider();
     const targetRole = (roleParam === 'admin' ? 'admin' : 'student') as 'admin' | 'student';
 
     try {
-      if (isSignUp) {
-        if (!name.trim()) {
-          setError("Please enter your name.");
-          setIsLoading(false);
-          return;
-        }
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const newUser = userCredential.user;
-        await updateProfile(newUser, { displayName: name });
+      const result = await signInWithPopup(auth, provider);
+      const signedInUser = result.user;
 
-        // Store user role and basic info in Firestore
-        const userDocRef = doc(db, "users", newUser.uid);
+      // Check if user exists in Firestore, if not, create a profile
+      const userDocRef = doc(db, "users", signedInUser.uid);
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (!userDocSnap.exists()) {
+        // New user, create their profile in Firestore
         await setDoc(userDocRef, {
-          uid: newUser.uid,
-          email: newUser.email,
-          displayName: name,
-          role: targetRole, // Use the role from URL param for signup
+          uid: signedInUser.uid,
+          email: signedInUser.email,
+          displayName: signedInUser.displayName,
+          role: targetRole, // Set role based on the login page context
+          photoURL: signedInUser.photoURL,
         });
-        
-        // After signup, Firebase automatically signs the user in.
-        // The useAuth hook will pick up the new user and role,
-        // then the useEffect above will redirect.
-        // Or, we can redirect explicitly:
-        const targetPath = redirectPath || (targetRole === 'admin' ? '/admin/dashboard' : '/student/dashboard');
-        router.push(targetPath);
-
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
-        // Successful sign-in. Firebase onAuthStateChanged will trigger,
-        // and the useAuth hook will update. The useEffect will handle redirection.
-        // To be more explicit or if there's a delay:
-        // We need to fetch the role post-login to ensure correct dashboard redirection
-        // if redirectPath is not set.
-        if (auth.currentUser && !redirectPath) {
-          const userDocRef = doc(db, "users", auth.currentUser.uid);
-          const userDocSnap = await getDoc(userDocRef);
-          let loggedInUserRole = targetRole; // Fallback to role from URL if Firestore is slow/fails
-          if (userDocSnap.exists()) {
-            loggedInUserRole = userDocSnap.data().role as 'admin' | 'student';
-          }
-          const targetDashboard = loggedInUserRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
-          router.push(targetDashboard);
-        } else if (redirectPath) {
-           router.push(redirectPath);
-        }
-        // If user is already being redirected by useEffect, this explicit push might be redundant
-        // but ensures navigation if useEffect hasn't fired yet.
       }
+      // Successful sign-in. Firebase onAuthStateChanged will trigger,
+      // and the useAuth hook will update. The useEffect will handle redirection.
+      // No need for explicit redirect here if useEffect handles it based on 'user' and 'authRole'.
+      // However, if Firestore role takes time, a manual check might be faster:
+      const finalRole = userDocSnap.exists() ? userDocSnap.data().role : targetRole;
+      const targetDashboard = finalRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+      router.push(redirectPath || targetDashboard);
+
     } catch (e: any) {
-      let friendlyMessage = "An unexpected error occurred.";
+      let friendlyMessage = "An unexpected error occurred during Google Sign-In.";
       if (e.code) {
         switch (e.code) {
-          case "auth/invalid-email":
-            friendlyMessage = "The email address is not valid.";
+          case "auth/popup-closed-by-user":
+            friendlyMessage = "Sign-in cancelled. The Google Sign-In popup was closed.";
             break;
-          case "auth/user-disabled":
-            friendlyMessage = "This user account has been disabled.";
+          case "auth/account-exists-with-different-credential":
+            friendlyMessage = "An account already exists with the same email address but different sign-in credentials. Sign in using a provider associated with this email address.";
             break;
-          case "auth/user-not-found":
-            friendlyMessage = "No user found with this email.";
-            break;
-          case "auth/wrong-password":
-            friendlyMessage = "Incorrect password. Please try again.";
-            break;
-          case "auth/email-already-in-use":
-            friendlyMessage = "This email is already registered. Please sign in or use a different email.";
-            break;
-          case "auth/weak-password":
-            friendlyMessage = "The password is too weak. It must be at least 6 characters long.";
-            break;
+          // Add other specific Google Sign-In errors if needed
           default:
-            friendlyMessage = e.message;
+            friendlyMessage = e.message || "Failed to sign in with Google.";
         }
       }
       setError(friendlyMessage);
@@ -128,6 +97,7 @@ export default function LoginPage() {
     }
   };
 
+
   if (authLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -135,8 +105,6 @@ export default function LoginPage() {
       </div>
     );
   }
-  // If user is logged in and not loading, useEffect will redirect.
-  // So, we only render the form if user is null (or if redirection hasn't happened yet).
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
@@ -146,77 +114,40 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">
-            {isSignUp ? 'Create Account' : 'Welcome Back!'}
+            AttendEase Portal
           </CardTitle>
           <CardDescription>
-            {isSignUp ? `Sign up for ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal` : `Sign in to your ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal`}
+            Sign in to the {roleParam === 'admin' ? 'Admin' : 'Student'} Portal using your Google Account.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {isSignUp && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Your Name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  disabled={isLoading}
-                />
-              </div>
+        <CardContent className="space-y-6">
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Authentication Error</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <Button 
+            onClick={handleGoogleSignIn} 
+            className="w-full" 
+            disabled={isLoading || authLoading}
+            variant="outline"
+          >
+            {isLoading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <GoogleIcon />
             )}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            {error && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Authentication Error</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <Button type="submit" className="w-full" disabled={isLoading || authLoading}>
-              {isLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : isSignUp ? (
-                <UserPlus className="mr-2 h-4 w-4" />
-              ) : (
-                <LogIn className="mr-2 h-4 w-4" />
-              )}
-              {isLoading ? 'Processing...' : (isSignUp ? 'Sign Up' : 'Sign In')}
-            </Button>
-          </form>
+            {isLoading ? 'Processing...' : 'Sign In with Google'}
+          </Button>
         </CardContent>
         <CardFooter className="flex-col items-center gap-2">
-           <Button variant="link" onClick={() => { setIsSignUp(!isSignUp); setError(null); }} disabled={isLoading}>
-            {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
-          </Button>
+          <p className="text-xs text-muted-foreground px-4 text-center">
+            By signing in, you agree to our terms and conditions.
+          </p>
           <Link href="/" passHref>
-            <Button variant="outline" size="sm" className="text-xs" disabled={isLoading}>
+            <Button variant="link" size="sm" className="text-xs mt-2" disabled={isLoading}>
               Back to Home
             </Button>
           </Link>

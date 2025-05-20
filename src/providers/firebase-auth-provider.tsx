@@ -13,8 +13,8 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   role: 'student' | 'admin' | null;
-  userProfile: UserProfile | null; // Add userProfile to context
-  updateUserProfileInContext: (profile: Partial<UserProfile>) => void; // Function to update context
+  userProfile: UserProfile | null; 
+  updateUserProfileInContext: (profile: Partial<UserProfile>) => void; 
 }
 
 export interface UserProfile {
@@ -22,7 +22,7 @@ export interface UserProfile {
   email: string | null;
   displayName: string | null;
   role: 'student' | 'admin' | null;
-  // Add any other profile fields you might store
+  photoURL?: string | null; // Add photoURL
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -48,11 +48,29 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
   const updateUserProfileInContext = (profileUpdate: Partial<UserProfile>) => {
-    setUserProfile(prevProfile => prevProfile ? { ...prevProfile, ...profileUpdate } : null);
-    if (auth.currentUser && profileUpdate.displayName !== undefined && auth.currentUser.displayName !== profileUpdate.displayName) {
-      updateProfile(auth.currentUser, { displayName: profileUpdate.displayName }).catch(error => {
-        console.error("Error updating displayName in Firebase Auth from context update:", error);
-      });
+    setUserProfile(prevProfile => {
+        const newProfile = prevProfile ? { ...prevProfile, ...profileUpdate } : profileUpdate as UserProfile;
+        // Ensure uid is always present if user exists
+        if (auth.currentUser && !newProfile.uid) {
+            newProfile.uid = auth.currentUser.uid;
+        }
+        return newProfile;
+    });
+
+    // Sync displayName and photoURL with Firebase Auth if they changed
+    if (auth.currentUser) {
+      const updates: { displayName?: string | null; photoURL?: string | null } = {};
+      if (profileUpdate.displayName !== undefined && auth.currentUser.displayName !== profileUpdate.displayName) {
+        updates.displayName = profileUpdate.displayName;
+      }
+      if (profileUpdate.photoURL !== undefined && auth.currentUser.photoURL !== profileUpdate.photoURL) {
+        updates.photoURL = profileUpdate.photoURL;
+      }
+      if (Object.keys(updates).length > 0) {
+        updateProfile(auth.currentUser, updates).catch(error => {
+          console.error("Error updating Firebase Auth profile from context:", error);
+        });
+      }
     }
   };
 
@@ -67,22 +85,36 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
             const userData = userDocSnap.data() as UserProfile;
             setRole(userData.role);
             setUserProfile(userData);
-             // Sync Firebase Auth display name if it's different from Firestore or null
-            if (firebaseUser.displayName !== userData.displayName && userData.displayName) {
-              await updateProfile(firebaseUser, { displayName: userData.displayName });
-              // Refresh user to get updated Firebase Auth profile (optional, but good practice)
-              // This might cause a re-render, handle carefully if it causes issues
-              // setUser(auth.currentUser); // Re-fetch user with updated profile
+            
+            // Sync Firebase Auth profile if Firestore has more up-to-date info or if Auth is null
+            const authUpdates: { displayName?: string | null; photoURL?: string | null } = {};
+            if (userData.displayName && firebaseUser.displayName !== userData.displayName) {
+              authUpdates.displayName = userData.displayName;
             }
+            if (userData.photoURL && firebaseUser.photoURL !== userData.photoURL) {
+              authUpdates.photoURL = userData.photoURL;
+            }
+            if (Object.keys(authUpdates).length > 0) {
+              await updateProfile(firebaseUser, authUpdates);
+              // setUser(auth.currentUser); // Optionally re-set user to get the immediate update from auth
+            }
+
           } else {
-            // This case might happen if a user exists in Auth but not in Firestore (e.g. manual deletion)
-            // Or if signup process was interrupted before Firestore write.
-            console.warn("User document not found in Firestore for UID:", firebaseUser.uid);
-            setRole(null); // Or a default role / trigger a profile completion step
-            setUserProfile(null);
+            // User signed in (e.g. via Google first time), but no Firestore doc yet.
+            // The login page should handle creating this doc.
+            // For now, set basic profile from firebaseUser.
+            console.warn("User document not found in Firestore for UID:", firebaseUser.uid, "Login page should create it.");
+            setRole(null); // Role will be determined by login flow
+            setUserProfile({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+                role: null, // Will be set by login flow
+            });
           }
         } catch (error) {
-            console.error("Error fetching user role from Firestore:", error);
+            console.error("Error fetching user data from Firestore:", error);
             setRole(null);
             setUserProfile(null);
         }
