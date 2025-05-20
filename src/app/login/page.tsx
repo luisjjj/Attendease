@@ -9,7 +9,7 @@ import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useAuth } from '@/providers/firebase-auth-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, Loader2, LogIn } from 'lucide-react'; // UserPlus removed
+import { AlertCircle, Loader2, LogIn } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Logo } from '@/components/common/logo';
@@ -34,7 +34,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const roleParam = searchParams.get('role') || 'student'; // Default to student if not specified
+  const roleParam = searchParams.get('role') || 'student'; 
   const redirectPath = searchParams.get('redirect');
 
   useEffect(() => {
@@ -47,6 +47,17 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     setError(null);
+    
+    // Diagnostic logs
+    console.log("Attempting Google Sign-In for Firebase app name:", auth.name);
+    if (auth.options && auth.options.authDomain) {
+      console.log("Firebase SDK is using authDomain:", auth.options.authDomain);
+    } else {
+      console.log("authDomain not explicitly set in Firebase app options on client-side SDK.");
+    }
+    console.log("Current browser origin:", window.location.origin);
+
+
     const provider = new GoogleAuthProvider();
     const targetRole = (roleParam === 'admin' ? 'admin' : 'student') as 'admin' | 'student';
 
@@ -54,27 +65,34 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       const signedInUser = result.user;
 
-      // Check if user exists in Firestore, if not, create a profile
       const userDocRef = doc(db, "users", signedInUser.uid);
       const userDocSnap = await getDoc(userDocRef);
 
+      let finalRole = targetRole;
+
       if (!userDocSnap.exists()) {
-        // New user, create their profile in Firestore
         await setDoc(userDocRef, {
           uid: signedInUser.uid,
           email: signedInUser.email,
           displayName: signedInUser.displayName,
-          role: targetRole, // Set role based on the login page context
+          role: targetRole, 
           photoURL: signedInUser.photoURL,
         });
+      } else {
+        // User exists, use their existing role from Firestore
+        finalRole = userDocSnap.data().role || targetRole; // Fallback to targetRole if Firestore role is null
+        // Optionally, update displayName or photoURL if they changed in Google account
+        const firestoreData = userDocSnap.data();
+        if (firestoreData.displayName !== signedInUser.displayName || firestoreData.photoURL !== signedInUser.photoURL) {
+            await setDoc(userDocRef, { 
+                displayName: signedInUser.displayName, 
+                photoURL: signedInUser.photoURL 
+            }, { merge: true });
+        }
       }
-      // Successful sign-in. Firebase onAuthStateChanged will trigger,
-      // and the useAuth hook will update. The useEffect will handle redirection.
-      // No need for explicit redirect here if useEffect handles it based on 'user' and 'authRole'.
-      // However, if Firestore role takes time, a manual check might be faster:
-      const finalRole = userDocSnap.exists() ? userDocSnap.data().role : targetRole;
-      const targetDashboard = finalRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
-      router.push(redirectPath || targetDashboard);
+      
+      const targetDashboardPath = finalRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+      router.push(redirectPath || targetDashboardPath);
 
     } catch (e: any) {
       let friendlyMessage = "An unexpected error occurred during Google Sign-In.";
@@ -86,25 +104,39 @@ export default function LoginPage() {
           case "auth/account-exists-with-different-credential":
             friendlyMessage = "An account already exists with the same email address but different sign-in credentials. Sign in using a provider associated with this email address.";
             break;
-          // Add other specific Google Sign-In errors if needed
+          case "auth/unauthorized-domain":
+            friendlyMessage = `Domain not authorized. Ensure "${window.location.hostname}" is added to the authorized domains in your Firebase project settings. (Firebase error: auth/unauthorized-domain)`;
+            break;
           default:
             friendlyMessage = e.message || "Failed to sign in with Google.";
         }
       }
       setError(friendlyMessage);
+      console.error("Google Sign-In Error:", e);
     } finally {
       setIsLoading(false);
     }
   };
 
 
-  if (authLoading) {
+  if (authLoading && !user) { // Show loader if auth is loading AND there's no user yet
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
       </div>
     );
   }
+  
+  // If user is already logged in (and auth is not loading), useEffect will handle redirection
+  if (user && !authLoading) {
+     return (
+      <div className="flex h-screen w-full items-center justify-center bg-background">
+        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        <p className="ml-4">Redirecting to dashboard...</p>
+      </div>
+    );
+  }
+
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
