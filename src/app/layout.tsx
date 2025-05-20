@@ -4,7 +4,8 @@ import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { PageTransitionWrapper } from '@/components/layout/page-transition-wrapper';
-import { FirebaseAuthProvider } from '@/providers/firebase-auth-provider';
+// import { FirebaseAuthProvider } from '@/providers/firebase-auth-provider'; // Old provider
+import { CustomAuthProvider } from '@/providers/custom-auth-provider'; // New PIN Auth Provider
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -29,11 +30,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gradient-to-br from-background to-muted/10 text-foreground`}>
-        <FirebaseAuthProvider>
+        <CustomAuthProvider> {/* Use new CustomAuthProvider */}
           <PageTransitionWrapper>
             {children}
           </PageTransitionWrapper>
-        </FirebaseAuthProvider>
+        </CustomAuthProvider>
         <Toaster />
       </body>
     </html>

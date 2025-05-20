@@ -1,233 +1,107 @@
 
 'use client';
 
-import { useState, type FormEvent, useEffect, useRef } from 'react';
+import { useState, type FormEvent, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { useAuth } from '@/providers/firebase-auth-provider';
+import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth provider
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, Loader2, Smartphone, KeyRound, User } from 'lucide-react';
+import { AlertCircle, Loader2, User, KeyRound, LogIn, UserPlus } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Logo } from '@/components/common/logo';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import type { UserRole } from '@/types';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-declare global {
-  interface Window {
-    recaptchaVerifier?: RecaptchaVerifier;
-    confirmationResult?: ConfirmationResult;
-  }
-}
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading: authLoading, role: authRole } = useAuth();
+  const { currentUser, loading: authLoading, login, signup } = useAuth(); // Using custom auth
+  const { toast } = useToast();
 
-  const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [otp, setOtp] = useState('');
+  const [name, setName] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  const [currentTab, setCurrentTab] = useState("login"); // "login" or "signup"
 
-  const roleParam = searchParams.get('role') || 'student';
+  const roleParam = (searchParams.get('role') || 'student') as UserRole;
   const redirectPath = searchParams.get('redirect');
 
   useEffect(() => {
-    if (!authLoading && user) {
-      const targetDashboard = authRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+    if (!authLoading && currentUser) {
+      const targetDashboard = currentUser.role === 'admin' ? '/admin/dashboard' : '/student/dashboard';
       router.push(redirectPath || targetDashboard);
     }
-  }, [user, authLoading, authRole, router, redirectPath]);
+  }, [currentUser, authLoading, router, redirectPath]);
 
-  const setupRecaptcha = () => {
-    if (!recaptchaContainerRef.current) {
-        console.error("reCAPTCHA container not found");
-        setError("Could not initialize reCAPTCHA. Please refresh.");
-        return null;
+  const validateInputs = (): boolean => {
+    if (!name.trim()) {
+      setError("Full Name is required.");
+      return false;
     }
-    // Clear any previous verifier
-    if (window.recaptchaVerifier && typeof window.recaptchaVerifier.clear === 'function') {
-        try {
-            window.recaptchaVerifier.clear();
-        } catch (e) {
-            console.warn("Error clearing existing reCAPTCHA verifier:", e);
-        }
+    if (!/^\d{4}$/.test(pin)) {
+      setError("PIN must be exactly 4 digits.");
+      return false;
     }
+    setError(null);
+    return true;
+  };
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!validateInputs()) return;
+    setIsLoading(true);
     
-    try {
-        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                // reCAPTCHA solved, allow signInWithPhoneNumber.
-                console.log("reCAPTCHA solved:", response);
-            },
-            'expired-callback': () => {
-                // Response expired. Ask user to solve reCAPTCHA again.
-                setError("reCAPTCHA verification expired. Please try sending OTP again.");
-                setIsLoading(false);
-            }
-        });
-        window.recaptchaVerifier = verifier;
-        return verifier;
-    } catch (e: any) {
-        console.error("Error setting up RecaptchaVerifier:", e);
-        setError(`Failed to initialize reCAPTCHA: ${e.message}. Ensure your domain is authorized for reCAPTCHA in Firebase console.`);
-        return null;
+    const success = await login(name, pin);
+    if (success) {
+      toast({ title: "Login Successful", description: "Welcome back!" });
+      // Redirect is handled by useEffect
+    } else {
+      setError("Invalid name or PIN. Please try again.");
+      toast({ title: "Login Failed", description: "Invalid name or PIN.", variant: "destructive" });
     }
+    setIsLoading(false);
   };
 
-  const handleSendOtp = async (e: FormEvent) => {
+  const handleSignup = async (e: FormEvent) => {
     e.preventDefault();
+    if (!validateInputs()) return;
     setIsLoading(true);
-    setError(null);
 
-    if (!/^\+[1-9]\d{1,14}$/.test(phoneNumber)) {
-        setError("Invalid phone number format. Please use E.164 format (e.g., +12223334444).");
-        setIsLoading(false);
-        return;
+    const success = await signup(name, pin, roleParam);
+    if (success) {
+      toast({ title: "Signup Successful", description: `Welcome, ${name}! Your account has been created.` });
+      // Redirect is handled by useEffect
+    } else {
+      // Signup function already shows toast for "user exists"
+      setError("Signup failed. User might already exist or an error occurred.");
     }
-    if (!fullName.trim() && !otpSent) { // Only require full name if we are in the initial "send OTP" phase for potential signup
-        setError("Please enter your full name.");
-        setIsLoading(false);
-        return;
-    }
-
-    const appVerifier = setupRecaptcha();
-    if (!appVerifier) {
-        setIsLoading(false);
-        return; 
-    }
-
-    try {
-      const confirmation = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-      window.confirmationResult = confirmation;
-      setOtpSent(true);
-      toast({ title: "OTP Sent", description: `An OTP has been sent to ${phoneNumber}.` });
-    } catch (e: any) {
-      console.error("Error sending OTP:", e);
-      let friendlyMessage = "Failed to send OTP. Please try again.";
-      if (e.code === 'auth/invalid-phone-number') {
-        friendlyMessage = "The phone number format is invalid.";
-      } else if (e.code === 'auth/too-many-requests') {
-        friendlyMessage = "Too many requests. Please try again later.";
-      } else if (e.code === 'auth/captcha-check-failed') {
-        friendlyMessage = "reCAPTCHA verification failed. Please ensure it's configured correctly and try again.";
-      }
-      setError(friendlyMessage + ` (Error: ${e.code})`);
-      // Ensure reCAPTCHA is rendered again if it failed or appVerifier became invalid
-      if (window.recaptchaVerifier) {
-          window.recaptchaVerifier.render().catch(renderErr => console.error("Error re-rendering reCAPTCHA", renderErr));
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    setIsLoading(false);
   };
-
-  const handleVerifyOtp = async (e: FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
+  
+  const onTabChange = (value: string) => {
+    setCurrentTab(value);
+    setName('');
+    setPin('');
     setError(null);
-
-    if (!window.confirmationResult) {
-      setError("OTP confirmation not available. Please request OTP first.");
-      setIsLoading(false);
-      return;
-    }
-    if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
-        setError("Invalid OTP. Please enter the 6-digit code.");
-        setIsLoading(false);
-        return;
-    }
-
-    try {
-      const result = await window.confirmationResult.confirm(otp);
-      const signedInUser = result.user;
-      
-      const userDocRef = doc(db, "users", signedInUser.uid);
-      const userDocSnap = await getDoc(userDocRef);
-      const targetRole = (roleParam === 'admin' ? 'admin' : 'student') as 'admin' | 'student';
-
-      let userProfileData: any;
-
-      if (!userDocSnap.exists()) { // New user
-        userProfileData = {
-          uid: signedInUser.uid,
-          email: signedInUser.email, // Might be null with phone auth
-          displayName: fullName.trim() || signedInUser.displayName, // Use provided name
-          role: targetRole,
-          photoURL: signedInUser.photoURL,
-          phoneNumber: signedInUser.phoneNumber,
-        };
-        await setDoc(userDocRef, userProfileData);
-        if (fullName.trim() && signedInUser.displayName !== fullName.trim()) {
-            await auth.currentUser?.updateProfile({ displayName: fullName.trim() });
-        }
-      } else { // Existing user
-        userProfileData = userDocSnap.data();
-        const updates: any = {};
-        if (fullName.trim() && userProfileData.displayName !== fullName.trim()) {
-            updates.displayName = fullName.trim();
-            if (auth.currentUser?.displayName !== fullName.trim()) {
-                 await auth.currentUser?.updateProfile({ displayName: fullName.trim() });
-            }
-        }
-         // Ensure role from Firestore is respected, or updated if it was different from targetRole on first login
-        if (userProfileData.role !== targetRole && !userProfileData.role) { // Only update role if not set or different from intended initial role.
-            updates.role = targetRole;
-        } else {
-            // If role exists, use it, don't let URL override it on subsequent logins
-             userProfileData.role = userProfileData.role || targetRole;
-        }
+  }
 
 
-        if (Object.keys(updates).length > 0) {
-            await setDoc(userDocRef, updates, { merge: true });
-            userProfileData = {...userProfileData, ...updates};
-        }
-      }
-      
-      toast({ title: "Login Successful", description: "You have been successfully logged in." });
-      const finalRoleForRedirect = userProfileData.role || targetRole;
-      const targetDashboardPath = finalRoleForRedirect === 'admin' ? '/admin/dashboard' : '/student/dashboard';
-      router.push(redirectPath || targetDashboardPath);
-
-    } catch (e: any) {
-      console.error("Error verifying OTP:", e);
-      let friendlyMessage = "Failed to verify OTP. Please try again.";
-      if (e.code === 'auth/invalid-verification-code') {
-        friendlyMessage = "Invalid OTP. Please check the code and try again.";
-      } else if (e.code === 'auth/code-expired') {
-        friendlyMessage = "The OTP has expired. Please request a new one.";
-      }
-      setError(friendlyMessage + ` (Error: ${e.code})`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  if (authLoading && !user) {
+  if (authLoading && !currentUser) { // Show loader only if auth is processing and no user yet
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
       </div>
     );
   }
-
-  if (user && !authLoading) {
-     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-16 w-16 animate-spin text-primary" />
-        <p className="ml-4">Redirecting to dashboard...</p>
-      </div>
-    );
-  }
+  
+  // If user becomes available while still on login page, useEffect will redirect.
+  // No need for a "Redirecting..." message here, as useEffect handles it.
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
@@ -240,7 +114,7 @@ export default function LoginPage() {
             AttendEase Portal
           </CardTitle>
           <CardDescription>
-            Sign in to the {roleParam === 'admin' ? 'Admin' : 'Student'} Portal using your Phone Number.
+            {currentTab === 'signup' ? `Sign up for the ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal.` : `Sign in to the ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -252,67 +126,88 @@ export default function LoginPage() {
             </Alert>
           )}
 
-          {!otpSent ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              <div>
-                <Label htmlFor="fullName" className="flex items-center"><User className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
-                <Input
-                  id="fullName"
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Enter your full name"
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-              <div>
-                <Label htmlFor="phoneNumber" className="flex items-center"><Smartphone className="mr-2 h-4 w-4 text-primary/80" />Phone Number</Label>
-                <Input
-                  id="phoneNumber"
-                  type="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="e.g., +12223334444"
-                  required
-                  disabled={isLoading}
-                />
-                <p className="text-xs text-muted-foreground mt-1">Include country code (e.g., +1 for US).</p>
-              </div>
-              <div ref={recaptchaContainerRef}></div> {/* reCAPTCHA will render here (invisibly) */}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Smartphone className="mr-2 h-4 w-4" />}
-                {isLoading ? 'Sending OTP...' : 'Send OTP'}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div>
-                <Label htmlFor="otp" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Enter OTP</Label>
-                <Input
-                  id="otp"
-                  type="text"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  placeholder="6-digit code"
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
-                {isLoading ? 'Verifying...' : 'Verify OTP & Sign In'}
-              </Button>
-              <Button variant="link" size="sm" onClick={() => { setOtpSent(false); setError(null); /* Reset reCAPTCHA? */ }} disabled={isLoading}>
-                Change phone number or resend OTP
-              </Button>
-            </form>
-          )}
+          <Tabs value={currentTab} onValueChange={onTabChange} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login">Log In</TabsTrigger>
+              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            </TabsList>
+            <TabsContent value="login">
+              <form onSubmit={handleLogin} className="space-y-4 pt-4">
+                <div>
+                  <Label htmlFor="loginName" className="flex items-center"><User className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
+                  <Input
+                    id="loginName"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your full name"
+                    required
+                    disabled={isLoading}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="loginPin" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />4-Digit PIN</Label>
+                  <Input
+                    id="loginPin"
+                    type="password" // Use password type to mask PIN
+                    maxLength={4}
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} // Allow only digits
+                    placeholder="Enter your 4-digit PIN"
+                    required
+                    disabled={isLoading}
+                    inputMode="numeric"
+                    pattern="\d{4}"
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+                  {isLoading ? 'Logging In...' : 'Log In'}
+                </Button>
+              </form>
+            </TabsContent>
+            <TabsContent value="signup">
+              <form onSubmit={handleSignup} className="space-y-4 pt-4">
+                 <div>
+                  <Label htmlFor="signupName" className="flex items-center"><User className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
+                  <Input
+                    id="signupName"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Choose a full name"
+                    required
+                    disabled={isLoading}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="signupPin" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Set 4-Digit PIN</Label>
+                  <Input
+                    id="signupPin"
+                    type="password" // Use password type to mask PIN
+                    maxLength={4}
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} // Allow only digits
+                    placeholder="Create a 4-digit PIN"
+                    required
+                    disabled={isLoading}
+                    inputMode="numeric"
+                    pattern="\d{4}"
+                  />
+                </div>
+                 <p className="text-xs text-muted-foreground">Signing up as: <span className="font-semibold">{roleParam}</span>. </p>
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
+                  {isLoading ? 'Signing Up...' : 'Sign Up'}
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+
         </CardContent>
         <CardFooter className="flex-col items-center gap-2">
           <p className="text-xs text-muted-foreground px-4 text-center">
-            By signing in, you agree to our terms and conditions.
+            For demonstration purposes only. PINs are stored locally and are not secure.
           </p>
           <Link href="/" passHref>
             <Button variant="link" size="sm" className="text-xs mt-2" disabled={isLoading}>
@@ -324,10 +219,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-// Helper for toast (can be moved to a shared util if not already)
-import { toast as shadToast } from '@/hooks/use-toast'; 
-// Renamed to avoid conflict with local toast variable if any
-const toast = ({ title, description, variant }: { title: string; description: string; variant?: 'default' | 'destructive' }) => {
-  shadToast({ title, description, variant });
-};

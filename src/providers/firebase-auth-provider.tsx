@@ -1,4 +1,10 @@
 
+// This file is no longer the primary auth provider if using CustomAuthProvider.
+// You can choose to delete it or keep it if you might switch back to Firebase Auth.
+// For now, I'll leave its content commented out to avoid conflicts if it's still imported somewhere unexpectedly,
+// but ideally, it should be removed or its imports updated if CustomAuthProvider is the sole method.
+
+/*
 'use client';
 
 import type { ReactNode } from 'react';
@@ -23,7 +29,7 @@ export interface UserProfile {
   displayName: string | null;
   role: 'student' | 'admin' | null;
   photoURL?: string | null;
-  phoneNumber?: string | null; // Added phoneNumber
+  phoneNumber?: string | null; 
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -54,7 +60,6 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
         if (auth.currentUser && !newProfile.uid) {
             newProfile.uid = auth.currentUser.uid;
         }
-        // Ensure phoneNumber from authUser is preserved if not in profileUpdate
         if (auth.currentUser?.phoneNumber && newProfile.phoneNumber === undefined) {
             newProfile.phoneNumber = auth.currentUser.phoneNumber;
         }
@@ -87,7 +92,6 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
           if (userDocSnap.exists()) {
             const userData = userDocSnap.data() as UserProfile;
             setRole(userData.role);
-            // Ensure phoneNumber from firebaseUser is included if not in Firestore (e.g. first login)
             const profileWithPhone = {
                 ...userData,
                 phoneNumber: userData.phoneNumber || firebaseUser.phoneNumber
@@ -145,3 +149,11 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   );
 }
+*/
+
+// If this file is intended to be replaced by custom-auth-provider.tsx,
+// ensure all imports of FirebaseAuthProvider are changed to CustomAuthProvider
+// and imports of useAuth are changed to point to the one exported from custom-auth-provider.tsx.
+// For now, to prevent build errors if it's still imported, export dummy values or leave it commented.
+// A better approach if fully switching is to delete this file and fix imports.
+export {}; // Add an empty export to make it a module if all content is commented out

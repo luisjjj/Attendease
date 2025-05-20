@@ -2,12 +2,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { useAuth } from '@/providers/firebase-auth-provider';
+import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth provider
 import { Loader2 } from 'lucide-react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 interface AuthGuardProps {
   children: ReactNode;
@@ -15,18 +14,19 @@ interface AuthGuardProps {
 }
 
 export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
-  const { user, loading: firebaseAuthLoading, role: authContextRole } = useAuth();
+  const { currentUser, loading: authLoading, role: authContextRole } = useAuth(); // Using custom auth
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   useEffect(() => {
-    if (firebaseAuthLoading) {
-      return; // Wait for Firebase auth state to load
+    if (authLoading) {
+      return; // Wait for custom auth state to load
     }
 
-    if (!user) {
-      // No Firebase user, redirect to login.
+    if (!currentUser) {
+      // No active user session, redirect to login.
       let loginPath = '/login';
       const params = new URLSearchParams();
       
@@ -34,10 +34,11 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
         params.set('redirect', pathname + (searchParams.toString() ? `?${searchParams.toString()}` : ''));
       }
 
-      // Set role hint for login page if navigating to a role-specific area.
       const intendedRole = pathname.startsWith('/admin') ? 'admin' : (pathname.startsWith('/student') ? 'student' : null);
       if (intendedRole) {
         params.set('role', intendedRole);
+      } else if (requiredRole) {
+        params.set('role', requiredRole);
       }
       
       loginPath += params.toString() ? `?${params.toString()}` : '';
@@ -45,24 +46,22 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
       return;
     }
 
-    // User is logged in, now check role if requiredRole is specified
+    // User is logged in (currentUser exists), now check role if requiredRole is specified
     if (requiredRole && authContextRole && authContextRole !== requiredRole) {
-      // User is logged in, but their role doesn't match the required role for this route.
-      // Redirect to their own dashboard or a generic unauthorized page.
       const userDashboard = authContextRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
       toast({
           title: "Access Denied",
-          description: `You do not have permission to access this ${requiredRole} page.`,
+          description: `You do not have permission to access this ${requiredRole} page. Redirecting to your dashboard.`,
           variant: "destructive",
       });
       router.push(userDashboard); 
       return;
     }
 
-  }, [user, firebaseAuthLoading, authContextRole, router, pathname, searchParams, requiredRole]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, authLoading, authContextRole, router, pathname, requiredRole]); // searchParams removed as it can cause loops if not memoized
 
-
-  if (firebaseAuthLoading) { 
+  if (authLoading) { 
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -70,9 +69,9 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     );
   }
   
-  if (!user && !firebaseAuthLoading) {
-    // This case should ideally be handled by the redirect in useEffect,
-    // but as a fallback, show loader or null while redirecting.
+  // If there's no current user and auth is not loading, redirect is handled by useEffect
+  // but as a fallback, show loader. This state should be brief.
+  if (!currentUser && !authLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -80,10 +79,8 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
     );
   }
   
-  // If requiredRole is set, and user is loaded, and role is loaded, but doesn't match
-  if (requiredRole && user && authContextRole && authContextRole !== requiredRole) {
-      // User's role does not match. Redirect has been initiated by useEffect.
-      // Show loader while redirecting.
+  // If role mismatch, redirect is handled by useEffect. Show loader.
+  if (requiredRole && currentUser && authContextRole && authContextRole !== requiredRole) {
       return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
           <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -91,10 +88,5 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
       );
   }
 
-
-  // If user exists and (no requiredRole OR role matches OR role is still loading but user is present)
   return <>{children}</>;
 }
-
-// Helper for toast - consider moving to a shared utility or hook if used elsewhere
-import { toast } from '@/hooks/use-toast';

@@ -65,3 +65,15 @@ export interface NavItem {
 }
 
 export type UserRole = 'student' | 'admin';
+
+// For custom PIN-based authentication
+export interface SimpleUser { // User object for the auth context (PIN is not exposed here)
+  name: string;
+  role: UserRole | null;
+}
+
+export interface StoredUser { // How user data (including PIN) is stored in localStorage
+  name: string;
+  pin: string; // Store as string, even if 4 digits. IMPORTANT: Not secure for production.
+  role: UserRole;
+}

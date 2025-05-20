@@ -3,42 +3,32 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase'; 
+import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LogoutPage() {
   const router = useRouter();
+  const { logout, currentUser } = useAuth(); // Using custom auth
   const { toast } = useToast();
 
   useEffect(() => {
-    const performLogout = async () => {
-      try {
-        await signOut(auth);
-        toast({
-          title: "Logged Out",
-          description: "You have been successfully logged out.",
-        });
-      } catch (error) {
-        console.error("Error signing out: ", error);
-        toast({
-          title: "Logout Error",
-          description: "Could not log you out. Please try again.",
-          variant: "destructive",
-        });
-      } finally {
-        // Redirect to login page after a short delay
-        // The AuthGuard will also handle redirection if the user tries to access protected routes.
-        setTimeout(() => {
-          router.push('/login'); 
-        }, 1500);
-      }
-    };
+    // Ensure logout is only called if there's a user, to prevent race conditions or unnecessary calls
+    if (currentUser) { 
+      logout(); // This method now handles router.push('/login')
+      toast({
+        title: "Logged Out",
+        description: "You have been successfully logged out.",
+      });
+    } else if (!currentUser) {
+      // If already logged out (e.g. direct navigation to /logout or session expired), just redirect
+      router.push('/login');
+    }
+  // currentUser added to dependency array to re-trigger if it changes (e.g. from null to user or vice-versa during load)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser, router, toast]); 
 
-    performLogout();
-  }, [router, toast]);
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-background to-muted/30">
