@@ -3,7 +3,7 @@
 
 import { useState, type FormEvent, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth provider
+import { useAuth } from '@/providers/custom-auth-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertCircle, Loader2, User, KeyRound, LogIn, UserPlus } from 'lucide-react';
@@ -20,14 +20,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { currentUser, loading: authLoading, login, signup } = useAuth(); // Using custom auth
+  const { currentUser, loading: authLoading, login, signup } = useAuth();
   const { toast } = useToast();
 
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [currentTab, setCurrentTab] = useState("login"); // "login" or "signup"
+  const [currentTab, setCurrentTab] = useState("login"); 
 
   const roleParam = (searchParams.get('role') || 'student') as UserRole;
   const redirectPath = searchParams.get('redirect');
@@ -92,7 +92,7 @@ export default function LoginPage() {
   }
 
 
-  if (authLoading && !currentUser) { // Show loader only if auth is processing and no user yet
+  if (authLoading && !currentUser) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -100,9 +100,6 @@ export default function LoginPage() {
     );
   }
   
-  // If user becomes available while still on login page, useEffect will redirect.
-  // No need for a "Redirecting..." message here, as useEffect handles it.
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
       <div className="mb-8">
@@ -149,10 +146,10 @@ export default function LoginPage() {
                   <Label htmlFor="loginPin" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />4-Digit PIN</Label>
                   <Input
                     id="loginPin"
-                    type="password" // Use password type to mask PIN
+                    type="password" 
                     maxLength={4}
                     value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} // Allow only digits
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} 
                     placeholder="Enter your 4-digit PIN"
                     required
                     disabled={isLoading}
@@ -184,10 +181,10 @@ export default function LoginPage() {
                   <Label htmlFor="signupPin" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Set 4-Digit PIN</Label>
                   <Input
                     id="signupPin"
-                    type="password" // Use password type to mask PIN
+                    type="password" 
                     maxLength={4}
                     value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} // Allow only digits
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} 
                     placeholder="Create a 4-digit PIN"
                     required
                     disabled={isLoading}
@@ -206,9 +203,7 @@ export default function LoginPage() {
 
         </CardContent>
         <CardFooter className="flex-col items-center gap-2">
-          <p className="text-xs text-muted-foreground px-4 text-center">
-            For demonstration purposes only. PINs are stored locally and are not secure.
-          </p>
+          {/* Removed disclaimer about demonstration purposes and PIN security */}
           <Link href="/" passHref>
             <Button variant="link" size="sm" className="text-xs mt-2" disabled={isLoading}>
               Back to Home

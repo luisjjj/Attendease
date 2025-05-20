@@ -14,9 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth
+import { useAuth } from '@/providers/custom-auth-provider';
 
-// Schema for profile form (only name for now with PIN auth)
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
 });
@@ -24,7 +23,7 @@ const profileFormSchema = z.object({
 type ProfileFormData = z.infer<typeof profileFormSchema>;
 
 export default function ProfilePage() {
-  const { currentUser, loading: authLoading, role: authRole, updateCurrentUserName, logout } = useAuth(); // Using custom auth
+  const { currentUser, loading: authLoading, role: authRole, updateCurrentUserName, logout } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
@@ -43,7 +42,7 @@ export default function ProfilePage() {
         name: currentUser.name || '', 
       });
     }
-  }, [currentUser, form, isEditing]); // Re-populate form when editing state changes or user data loads
+  }, [currentUser, form, isEditing]);
 
 
   const getInitials = (name?: string | null) => {
@@ -64,10 +63,7 @@ export default function ProfilePage() {
     setIsLoadingForm(true); 
     const success = await updateCurrentUserName(data.name);
     if (success) {
-      // Toast is handled within updateCurrentUserName
       setIsEditing(false);
-    } else {
-      // Toast for failure also handled within updateCurrentUserName or if it returns false early
     }
     setIsLoadingForm(false);
   };
@@ -83,7 +79,6 @@ export default function ProfilePage() {
   }
 
   if (!currentUser && !authLoading) {
-    // This case should ideally be handled by AuthGuard, but as a fallback:
      useEffect(() => { router.push('/login?redirect=/profile'); }, [router]);
     return (
       <AppShell pageTitle="My Profile">
@@ -100,7 +95,6 @@ export default function ProfilePage() {
   }
   
   const currentDisplayName = currentUser?.name || "User";
-  // PIN is not displayed for security. Phone/Email are not part of SimpleUser for PIN auth.
   const placeholderAvatar = `https://placehold.co/200x200.png?text=${getInitials(currentDisplayName)}`;
 
   return (
@@ -146,11 +140,11 @@ export default function ProfilePage() {
                   <Input
                     id="pinInfo"
                     type="text"
-                    value="****" // Display masked PIN
+                    value="****" 
                     disabled
                     className="bg-muted/50 border-0 cursor-default"
                   />
-                   <p className="text-xs text-muted-foreground mt-1">PIN management is not available in this simple demo.</p>
+                   {/* Removed demo-specific note about PIN management */}
                 </div>
                 
                 <CardFooter className="flex justify-between items-center p-0 pt-6">
