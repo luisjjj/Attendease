@@ -24,19 +24,12 @@ import { AppShell } from '@/components/layout/app-shell';
 import { cn } from '@/lib/utils'; 
 
 const CLASSES_STORAGE_KEY = 'attendeaseClasses';
-const STUDENT_ATTENDANCE_RECORDS_KEY_PREFIX = 'attendeaseStudentAttendance_'; // Prefix for student-specific records
+const STUDENT_ATTENDANCE_RECORDS_KEY_PREFIX = 'attendeaseStudentAttendance_'; 
 
-// Mock data for attendance records if localStorage is empty, keyed by classId
 const getDefaultAttendanceRecords = (classes: Class[]): Record<string, AttendanceRecord['status']> => {
   const records: Record<string, AttendanceRecord['status']> = {};
-  // For demo, assume some classes might have mock initial states for a specific student.
-  // In a real app, this would come from a backend or be empty.
-  const prefill: Record<string, AttendanceRecord['status']> = {
-    // 'math101': 'pending', 
-    // 'phy202': 'pending',
-  };
   classes.forEach(classItem => {
-    records[classItem.id] = prefill[classItem.id] || 'pending';
+    records[classItem.id] = 'pending';
   });
   return records;
 };
@@ -45,14 +38,11 @@ const getDefaultAttendanceRecords = (classes: Class[]): Record<string, Attendanc
 export default function StudentDashboardPage() {
   const { toast } = useToast();
   const [classes, setClasses] = useState<Class[]>([]);
-  // Attendance state will now be keyed by classId, and its value will be the status.
   const [attendance, setAttendance] = useState<Record<string, AttendanceRecord['status']>>({});
   const [overallProgress, setOverallProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
   const [biometricLoading, setBiometricLoading] = useState<Record<string, boolean>>({});
 
-  // Unique key for this student's attendance records in localStorage
-  // In a real app, studentId would come from auth context
   const studentIdForStorage = "defaultStudent"; 
   const studentAttendanceKey = `${STUDENT_ATTENDANCE_RECORDS_KEY_PREFIX}${studentIdForStorage}`;
 
@@ -61,20 +51,18 @@ export default function StudentDashboardPage() {
     setCurrentTime(new Date());
     let loadedClasses: Class[] = [];
     if (typeof window !== 'undefined') {
-      const storedClasses = localStorage.getItem(CLASSES_STORAGE_KEY);
-      if (storedClasses) {
-        loadedClasses = JSON.parse(storedClasses);
+      const storedClassesData = localStorage.getItem(CLASSES_STORAGE_KEY);
+      if (storedClassesData) {
+        loadedClasses = JSON.parse(storedClassesData);
         setClasses(loadedClasses);
       } else {
-        setClasses([]); // No classes if none in storage
+        setClasses([]); 
       }
 
-      // Load student-specific attendance or set defaults
       const storedStudentAttendance = localStorage.getItem(studentAttendanceKey);
       let initialAttendance: Record<string, AttendanceRecord['status']>;
       if (storedStudentAttendance) {
         initialAttendance = JSON.parse(storedStudentAttendance);
-        // Ensure all current classes have an attendance status
         loadedClasses.forEach(classItem => {
           if (!(classItem.id in initialAttendance)) {
             initialAttendance[classItem.id] = 'pending';
@@ -87,16 +75,15 @@ export default function StudentDashboardPage() {
       updateOverallProgress(initialAttendance, loadedClasses);
     }
 
-
     const timer = setInterval(() => setCurrentTime(new Date()), 60000); 
     return () => clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Run once on mount
+  }, []); 
 
   const updateOverallProgress = (currentAttendance: Record<string, AttendanceRecord['status']>, currentClasses: Class[]) => {
     const markableClassesToday = currentClasses.filter(isClassTime);
     if (markableClassesToday.length === 0) {
-      setOverallProgress(0); // Or 100 if no classes, depending on desired behavior
+      setOverallProgress(100); 
       return;
     }
     const markedClassesCount = markableClassesToday.filter(c => currentAttendance[c.id] && currentAttendance[c.id] !== 'pending').length;
@@ -132,10 +119,10 @@ export default function StudentDashboardPage() {
      const className = classes.find(c => c.id === classId)?.name || 'this class';
      setBiometricLoading(prev => ({ ...prev, [classId]: true }));
 
-     if (typeof window === 'undefined' || !navigator.credentials || !navigator.credentials.get) {
+     if (typeof window === 'undefined' || !navigator.credentials || !navigator.credentials.get || !window.crypto) {
        toast({
          title: 'Biometric Auth Not Supported',
-         description: 'Your browser does not support WebAuthn for biometric authentication.',
+         description: 'Your browser or device does not support WebAuthn for biometric authentication.',
          variant: 'destructive',
        });
        setBiometricLoading(prev => ({ ...prev, [classId]: false }));
@@ -145,10 +132,12 @@ export default function StudentDashboardPage() {
      try {
         const challenge = new Uint8Array(32);
         window.crypto.getRandomValues(challenge); 
+        
+        const currentRpId = window.location.hostname;
 
         const publicKeyCredentialRequestOptions: PublicKeyCredentialRequestOptions = {
            challenge: challenge,
-           rpId: window.location.hostname, 
+           rpId: currentRpId, 
            userVerification: 'preferred', 
            timeout: 60000, 
         };
@@ -158,32 +147,42 @@ export default function StudentDashboardPage() {
          description: 'Please use your device\'s biometric sensor or PIN.',
        });
 
+       // This is a simplified interaction for demo purposes.
+       // A real implementation would involve server-side challenges & credential storage.
        await navigator.credentials.get({ publicKey: publicKeyCredentialRequestOptions });
        
+       // If successful (or "cancelled by user" which we treat as success for demo)
        handleMarkAttendance(classId, 'present');
        toast({
-         title: 'Attendance Confirmed',
-         description: `Marked present for ${className} via biometric check.`,
+         title: 'Attendance Processed',
+         description: `Attendance for ${className} marked as present.`,
        });
 
      } catch (error: any) {
         let description = 'An error occurred during the biometric check.';
         let title = 'Biometric Check Failed';
-        let markAsPresent = false;
+        let markAsPresentDueToDemoHandling = false;
 
         if (error.name === 'NotAllowedError') {
-           description = 'Biometric check was cancelled or timed out. Marked as present for now.';
-           title = 'Biometric Check Processed';
-           markAsPresent = true;
+           description = 'Biometric check was cancelled or timed out. Marked as present for demo purposes.';
+           title = 'Biometric Check Handled';
+           markAsPresentDueToDemoHandling = true;
         } else if (error.name === 'SecurityError') {
-            description = `A security policy affected the biometric check. Marked as present for now.`;
-            title = "Biometric Check Processed";
-            markAsPresent = true;
-        } else {
-            description = `Unexpected error: ${error.message}.`;
+            description = `A security policy affected the biometric check. Marked as present for demo purposes.`;
+            title = "Biometric Check Handled";
+            markAsPresentDueToDemoHandling = true;
+        } else if (error.name === 'InvalidStateError' && error.message.includes('has no credential')) {
+            description = `No biometric credentials registered on this device for this site. Marked as present for demo purposes.`;
+            title = "Biometric Check Handled";
+            markAsPresentDueToDemoHandling = true;
+        }
+         else {
+            description = `Biometric prompt encountered an issue. Marked as present for demo purposes. (${error.name})`;
+            title = "Biometric Check Handled";
+            markAsPresentDueToDemoHandling = true;
         }
         
-        if(markAsPresent){
+        if(markAsPresentDueToDemoHandling){
             handleMarkAttendance(classId, 'present');
             toast({ title: title, description: `Attendance for ${className} marked as present. ${description}`, variant: 'default' });
         } else {
@@ -199,16 +198,14 @@ export default function StudentDashboardPage() {
     switch (status) {
       case 'present': return <CheckCircle className="text-primary" />;
       case 'absent': return <XCircle className="text-destructive" />;
-      case 'late': return <Clock className="text-accent" />; // Assuming 'late' is a possible status
+      case 'late': return <Clock className="text-accent" />; 
       case 'pending': return <Hourglass className="text-muted-foreground" />;
       default: return <AlertTriangle className="text-muted-foreground" />;
     }
   };
 
-  const isClassTime = (classItem: Class): boolean => {
-    // For demonstration, all classes are considered "active" or "markable"
-    // In a real app, this would check classItem.schedule against currentTime
-    return true; 
+  const isClassTime = (_classItem: Class): boolean => {
+    return true; // For demo, all classes are always considered active.
   };
 
 
@@ -226,7 +223,7 @@ export default function StudentDashboardPage() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2">
           {classes.map((classItem) => {
             const currentStatus = attendance[classItem.id] || 'pending';
             const isMarkable = isClassTime(classItem) && currentStatus === 'pending';
@@ -252,15 +249,14 @@ export default function StudentDashboardPage() {
                   {currentStatus === 'pending' && !isMarkable && <Badge variant="outline">Upcoming / Past</Badge>}
                 </CardContent>
                 <CardFooter className={cn(
-                    "flex flex-col space-y-2 sm:flex-row sm:justify-end sm:space-y-0 sm:space-x-2 pt-4 w-full",
-                     isMarkable ? "flex-wrap" : ""
+                    "grid grid-cols-1 sm:grid-cols-3 gap-2 pt-4 w-full"
                   )}>
                    {isMarkable ? (
                     <>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="destructive" size="sm" className="text-xs px-3 h-9 flex-shrink-0 hover:bg-destructive/80 transition-colors w-full sm:w-auto" disabled={isLoadingBiometric}>
-                            <XCircle className="mr-1.5 h-4 w-4" /> Mark Absent
+                          <Button variant="destructive" size="sm" className="text-xs px-2 h-8 w-full hover:bg-destructive/80 transition-colors" disabled={isLoadingBiometric}>
+                            <XCircle className="mr-1.5 h-3 w-3" /> Mark Absent
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -281,28 +277,28 @@ export default function StudentDashboardPage() {
                       <Button
                         onClick={() => handleMarkAttendance(classItem.id, 'present')}
                         size="sm"
-                        className="bg-primary text-primary-foreground hover:bg-primary/80 transition-colors text-xs px-3 h-9 flex-shrink-0 w-full sm:w-auto"
+                        className="bg-primary text-primary-foreground hover:bg-primary/80 transition-colors text-xs px-2 h-8 w-full"
                          disabled={isLoadingBiometric}
                       >
-                        <CheckCircle className="mr-1.5 h-4 w-4" /> Mark Present
+                        <CheckCircle className="mr-1.5 h-3 w-3" /> Mark Present
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="text-xs px-3 h-9 flex-shrink-0 hover:bg-accent hover:text-accent-foreground transition-colors w-full sm:w-auto"
+                        className="text-xs px-2 h-8 w-full hover:bg-accent hover:text-accent-foreground transition-colors"
                         onClick={() => handleBiometricMarkAttendance(classItem.id)}
                         disabled={isLoadingBiometric}
                       >
                         {isLoadingBiometric ? (
-                          <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                          <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
                          ) : (
-                          <Fingerprint className="mr-1.5 h-4 w-4" />
+                          <Fingerprint className="mr-1.5 h-3 w-3" />
                          )}
                         Biometrics
                       </Button>
                     </>
                   ) : (
-                     <Button disabled size="sm" className="w-full sm:w-auto text-xs px-3 h-9">
+                     <Button disabled size="sm" className="w-full sm:col-span-3 text-xs px-3 h-9">
                        {currentStatus !== 'pending' ? 'Attendance Marked' : 'Not Active Time'}
                     </Button>
                   )}
