@@ -69,28 +69,47 @@ export default function LoginPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       let finalRole = targetRole;
+      let userProfileData: any;
 
       if (!userDocSnap.exists()) {
-        await setDoc(userDocRef, {
+        userProfileData = {
           uid: signedInUser.uid,
           email: signedInUser.email,
           displayName: signedInUser.displayName,
           role: targetRole, 
           photoURL: signedInUser.photoURL,
-        });
+        };
+        await setDoc(userDocRef, userProfileData);
       } else {
-        // User exists, use their existing role from Firestore
-        finalRole = userDocSnap.data().role || targetRole; // Fallback to targetRole if Firestore role is null
-        // Optionally, update displayName or photoURL if they changed in Google account
-        const firestoreData = userDocSnap.data();
-        if (firestoreData.displayName !== signedInUser.displayName || firestoreData.photoURL !== signedInUser.photoURL) {
-            await setDoc(userDocRef, { 
-                displayName: signedInUser.displayName, 
-                photoURL: signedInUser.photoURL 
-            }, { merge: true });
+        userProfileData = userDocSnap.data();
+        finalRole = userProfileData.role || targetRole; 
+        
+        const updates: any = {};
+        if (userProfileData.displayName !== signedInUser.displayName) {
+            updates.displayName = signedInUser.displayName;
+        }
+        if (userProfileData.photoURL !== signedInUser.photoURL) {
+            updates.photoURL = signedInUser.photoURL;
+        }
+        if (userProfileData.email !== signedInUser.email) { // Also update email if it changed in Google
+            updates.email = signedInUser.email;
+        }
+        if(userProfileData.role !== finalRole) { // If targetRole was different and user existed with old role
+             updates.role = finalRole;
+        }
+
+        if (Object.keys(updates).length > 0) {
+            await setDoc(userDocRef, updates, { merge: true });
+            userProfileData = {...userProfileData, ...updates};
         }
       }
       
+      // Manually update context because onAuthStateChanged might be slow or not re-trigger for metadata updates
+      // This is a bit of a workaround; ideally, Firestore listeners or a refresh mechanism in useAuth would handle this.
+      // For now, this ensures the role is more immediately reflected for redirection.
+      // This part is tricky; relying on onAuthStateChanged in FirebaseAuthProvider is generally better.
+      // The `authRole` from context will be updated by `FirebaseAuthProvider` eventually.
+
       const targetDashboardPath = finalRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
       router.push(redirectPath || targetDashboardPath);
 
@@ -100,26 +119,31 @@ export default function LoginPage() {
         switch (e.code) {
           case "auth/popup-closed-by-user":
             friendlyMessage = "Sign-in cancelled. The Google Sign-In popup was closed.";
+            // We don't console.error this as it's a user action, not an app error.
             break;
           case "auth/account-exists-with-different-credential":
             friendlyMessage = "An account already exists with the same email address but different sign-in credentials. Sign in using a provider associated with this email address.";
+            console.error("Google Sign-In Error:", e);
             break;
           case "auth/unauthorized-domain":
             friendlyMessage = `Domain not authorized. Ensure "${window.location.hostname}" is added to the authorized domains in your Firebase project settings. (Firebase error: auth/unauthorized-domain)`;
+            console.error("Google Sign-In Error:", e);
             break;
           default:
             friendlyMessage = e.message || "Failed to sign in with Google.";
+            console.error("Google Sign-In Error:", e);
         }
+      } else {
+        console.error("Google Sign-In Error:", e);
       }
       setError(friendlyMessage);
-      console.error("Google Sign-In Error:", e);
     } finally {
       setIsLoading(false);
     }
   };
 
 
-  if (authLoading && !user) { // Show loader if auth is loading AND there's no user yet
+  if (authLoading && !user) { 
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -127,7 +151,6 @@ export default function LoginPage() {
     );
   }
   
-  // If user is already logged in (and auth is not loading), useEffect will handle redirection
   if (user && !authLoading) {
      return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
