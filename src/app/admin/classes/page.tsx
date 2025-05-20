@@ -25,7 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Edit, Trash2, BookOpen, AlertTriangle } from 'lucide-react'; // Changed BookOpenText to BookOpen
+import { PlusCircle, Edit, Trash2, BookOpen, AlertTriangle } from 'lucide-react';
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -33,8 +33,10 @@ import { useToast } from '@/hooks/use-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-// Mock data - replace with API calls
-const mockClassesData: Class[] = [
+const CLASSES_STORAGE_KEY = 'attendeaseClasses';
+
+// Initial mock data if localStorage is empty
+const initialMockClassesData: Class[] = [
   { id: 'math101', name: 'Mathematics 101', instructor: 'Dr. Emily Carter', room: 'A301', schedule: [{ dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' }, { dayOfWeek: 'Wednesday', startTime: '09:00', endTime: '10:30' }], totalStudents: 30 },
   { id: 'phy202', name: 'Physics for Engineers', instructor: 'Prof. Robert Davis', room: 'Lab 2B', schedule: [{ dayOfWeek: 'Tuesday', startTime: '13:00', endTime: '14:30' }, { dayOfWeek: 'Thursday', startTime: '13:00', endTime: '14:30' }], totalStudents: 25 },
   { id: 'cs305', name: 'Data Structures', instructor: 'Dr. Sarah Lee', room: 'CS105', schedule: [{ dayOfWeek: 'Friday', startTime: '11:00', endTime: '12:30' }], totalStudents: 40 },
@@ -44,8 +46,8 @@ const daysOfWeek: ClassScheduleEntry['dayOfWeek'][] = ["Monday", "Tuesday", "Wed
 
 const scheduleEntrySchema = z.object({
   dayOfWeek: z.enum(daysOfWeek),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"), // Adjusted regex for 20-23 hours
-  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"), // Adjusted regex for 20-23 hours
+  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (HH:MM)"),
 });
 
 const classFormSchema = z.object({
@@ -80,7 +82,16 @@ export default function AdminClassesPage() {
   });
 
   useEffect(() => {
-    setClasses(mockClassesData);
+    if (typeof window !== 'undefined') {
+      const storedClasses = localStorage.getItem(CLASSES_STORAGE_KEY);
+      if (storedClasses) {
+        setClasses(JSON.parse(storedClasses));
+      } else {
+        // Seed with mock data if localStorage is empty
+        setClasses(initialMockClassesData);
+        localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(initialMockClassesData));
+      }
+    }
   }, []);
   
   useEffect(() => {
@@ -104,16 +115,18 @@ export default function AdminClassesPage() {
 
 
   const onSubmit = (data: ClassFormData) => {
-    // Simulate API call
+    let updatedClasses: Class[];
     if (editingClass) {
-      // Update class
-      setClasses(prev => prev.map(c => c.id === editingClass.id ? { ...c, ...data, id: editingClass.id } : c));
+      updatedClasses = classes.map(c => c.id === editingClass.id ? { ...c, ...data, id: editingClass.id } : c);
       toast({ title: "Class Updated", description: `${data.name} has been successfully updated.` });
     } else {
-      // Add new class
-      const newClass = { ...data, id: `class-${Date.now()}`, totalStudents: 0 }; // Mock ID and student count
-      setClasses(prev => [...prev, newClass]);
+      const newClass: Class = { ...data, id: `class-${Date.now()}`, totalStudents: 0 }; // New classes start with 0 students
+      updatedClasses = [...classes, newClass];
       toast({ title: "Class Added", description: `${data.name} has been successfully added.` });
+    }
+    setClasses(updatedClasses);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(updatedClasses));
     }
     setEditingClass(null);
     setIsDialogOpen(false);
@@ -126,16 +139,19 @@ export default function AdminClassesPage() {
   };
 
   const handleDelete = (classId: string) => {
-    // Simulate API call
-    setClasses(prev => prev.filter(c => c.id !== classId));
+    const updatedClasses = classes.filter(c => c.id !== classId);
+    setClasses(updatedClasses);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(updatedClasses));
+    }
     toast({ title: "Class Deleted", description: "The class has been successfully deleted.", variant: 'destructive' });
   };
 
   return (
     <AppShell pageTitle="Manage Classes">
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if(!open) { setEditingClass(null); form.reset(); } }}>
         <DialogTrigger asChild>
-          <Button className="mb-6">
+          <Button className="mb-6 hover:bg-primary/90 transition-colors">
             <PlusCircle className="mr-2 h-4 w-4" /> Add New Class
           </Button>
         </DialogTrigger>
@@ -201,29 +217,30 @@ export default function AdminClassesPage() {
                       variant="destructive" 
                       size="sm" 
                       onClick={() => fields.length > 1 && remove(index)}
+                      className="hover:bg-destructive/80 transition-colors"
                     >
                       <Trash2 className="mr-1 h-3 w-3" /> Remove
                     </Button>
                   </div>
                 </div>
               ))}
-              <Button type="button" variant="outline" size="sm" onClick={() => append({ dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:00' })}>
+              <Button type="button" variant="outline" size="sm" onClick={() => append({ dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:00' })} className="hover:bg-accent hover:text-accent-foreground transition-colors">
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Schedule Entry
               </Button>
               {form.formState.errors.schedule && typeof form.formState.errors.schedule === 'object' && !Array.isArray(form.formState.errors.schedule) && <p className="text-sm text-destructive mt-1">{form.formState.errors.schedule.message}</p>}
             </div>
             <DialogFooter>
               <DialogClose asChild>
-                <Button type="button" variant="outline" onClick={() => { setEditingClass(null); form.reset(); }}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => { setEditingClass(null); form.reset(); }} className="hover:bg-accent hover:text-accent-foreground transition-colors">Cancel</Button>
               </DialogClose>
-              <Button type="submit">{editingClass ? 'Save Changes' : 'Add Class'}</Button>
+              <Button type="submit" className="hover:bg-primary/90 transition-colors">{editingClass ? 'Save Changes' : 'Add Class'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
       {classes.length > 0 ? (
-        <Card>
+        <Card className="hover:shadow-xl transition-shadow duration-300 ease-in-out">
           <CardHeader className="border-b">
             <CardTitle>Existing Classes</CardTitle>
             <CardDescription>A list of all classes currently in the system.</CardDescription>
@@ -241,7 +258,7 @@ export default function AdminClassesPage() {
               </TableHeader>
               <TableBody>
                 {classes.map((classItem) => (
-                  <TableRow key={classItem.id}>
+                  <TableRow key={classItem.id} className="hover:bg-muted/50 transition-colors">
                     <TableCell className="font-medium">{classItem.name}</TableCell>
                     <TableCell className="hidden md:table-cell">{classItem.instructor}</TableCell>
                     <TableCell className="hidden sm:table-cell">{classItem.room}</TableCell>
@@ -249,10 +266,10 @@ export default function AdminClassesPage() {
                       {classItem.schedule.map(s => `${s.dayOfWeek.substring(0,3)} ${s.startTime}-${s.endTime}`).join(', ')}
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(classItem)}>
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(classItem)} className="hover:bg-accent transition-colors">
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(classItem.id)}>
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(classItem.id)} className="hover:bg-destructive/20 transition-colors">
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </TableCell>
@@ -263,7 +280,7 @@ export default function AdminClassesPage() {
           </CardContent>
         </Card>
       ) : (
-        <Card>
+        <Card className="hover:shadow-xl transition-shadow duration-300 ease-in-out">
             <CardHeader className="items-center text-center">
               <BookOpen className="h-16 w-16 text-primary/70 mx-auto mb-4" /> 
               <CardTitle>No Classes Found</CardTitle>
