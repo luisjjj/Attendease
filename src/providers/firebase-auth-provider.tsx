@@ -22,7 +22,8 @@ export interface UserProfile {
   email: string | null;
   displayName: string | null;
   role: 'student' | 'admin' | null;
-  photoURL?: string | null; // Add photoURL
+  photoURL?: string | null;
+  phoneNumber?: string | null; // Added phoneNumber
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -50,14 +51,16 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   const updateUserProfileInContext = (profileUpdate: Partial<UserProfile>) => {
     setUserProfile(prevProfile => {
         const newProfile = prevProfile ? { ...prevProfile, ...profileUpdate } : profileUpdate as UserProfile;
-        // Ensure uid is always present if user exists
         if (auth.currentUser && !newProfile.uid) {
             newProfile.uid = auth.currentUser.uid;
+        }
+        // Ensure phoneNumber from authUser is preserved if not in profileUpdate
+        if (auth.currentUser?.phoneNumber && newProfile.phoneNumber === undefined) {
+            newProfile.phoneNumber = auth.currentUser.phoneNumber;
         }
         return newProfile;
     });
 
-    // Sync displayName and photoURL with Firebase Auth if they changed
     if (auth.currentUser) {
       const updates: { displayName?: string | null; photoURL?: string | null } = {};
       if (profileUpdate.displayName !== undefined && auth.currentUser.displayName !== profileUpdate.displayName) {
@@ -84,9 +87,13 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
           if (userDocSnap.exists()) {
             const userData = userDocSnap.data() as UserProfile;
             setRole(userData.role);
-            setUserProfile(userData);
+            // Ensure phoneNumber from firebaseUser is included if not in Firestore (e.g. first login)
+            const profileWithPhone = {
+                ...userData,
+                phoneNumber: userData.phoneNumber || firebaseUser.phoneNumber
+            };
+            setUserProfile(profileWithPhone);
             
-            // Sync Firebase Auth profile if Firestore has more up-to-date info or if Auth is null
             const authUpdates: { displayName?: string | null; photoURL?: string | null } = {};
             if (userData.displayName && firebaseUser.displayName !== userData.displayName) {
               authUpdates.displayName = userData.displayName;
@@ -96,21 +103,18 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
             }
             if (Object.keys(authUpdates).length > 0) {
               await updateProfile(firebaseUser, authUpdates);
-              // setUser(auth.currentUser); // Optionally re-set user to get the immediate update from auth
             }
 
           } else {
-            // User signed in (e.g. via Google first time), but no Firestore doc yet.
-            // The login page should handle creating this doc.
-            // For now, set basic profile from firebaseUser.
             console.warn("User document not found in Firestore for UID:", firebaseUser.uid, "Login page should create it.");
-            setRole(null); // Role will be determined by login flow
+            setRole(null); 
             setUserProfile({
                 uid: firebaseUser.uid,
                 email: firebaseUser.email,
                 displayName: firebaseUser.displayName,
                 photoURL: firebaseUser.photoURL,
-                role: null, // Will be set by login flow
+                phoneNumber: firebaseUser.phoneNumber,
+                role: null, 
             });
           }
         } catch (error) {

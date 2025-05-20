@@ -1,40 +1,42 @@
 
 'use client';
 
-import { useState, type FormEvent, useEffect } from 'react';
+import { useState, type FormEvent, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useAuth } from '@/providers/firebase-auth-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, Loader2, LogIn } from 'lucide-react';
+import { AlertCircle, Loader2, Smartphone, KeyRound, User } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Logo } from '@/components/common/logo';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
-// Simple SVG for Google Icon
-const GoogleIcon = () => (
-  <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-    <path d="M1 1h22v22H1z" fill="none"/>
-  </svg>
-);
-
+declare global {
+  interface Window {
+    recaptchaVerifier?: RecaptchaVerifier;
+    confirmationResult?: ConfirmationResult;
+  }
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, role: authRole } = useAuth();
 
+  const [fullName, setFullName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [otp, setOtp] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
 
-  const roleParam = searchParams.get('role') || 'student'; 
+  const roleParam = searchParams.get('role') || 'student';
   const redirectPath = searchParams.get('redirect');
 
   useEffect(() => {
@@ -44,59 +46,146 @@ export default function LoginPage() {
     }
   }, [user, authLoading, authRole, router, redirectPath]);
 
-  const handleGoogleSignIn = async () => {
+  const setupRecaptcha = () => {
+    if (!recaptchaContainerRef.current) {
+        console.error("reCAPTCHA container not found");
+        setError("Could not initialize reCAPTCHA. Please refresh.");
+        return null;
+    }
+    // Clear any previous verifier
+    if (window.recaptchaVerifier && typeof window.recaptchaVerifier.clear === 'function') {
+        try {
+            window.recaptchaVerifier.clear();
+        } catch (e) {
+            console.warn("Error clearing existing reCAPTCHA verifier:", e);
+        }
+    }
+    
+    try {
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, allow signInWithPhoneNumber.
+                console.log("reCAPTCHA solved:", response);
+            },
+            'expired-callback': () => {
+                // Response expired. Ask user to solve reCAPTCHA again.
+                setError("reCAPTCHA verification expired. Please try sending OTP again.");
+                setIsLoading(false);
+            }
+        });
+        window.recaptchaVerifier = verifier;
+        return verifier;
+    } catch (e: any) {
+        console.error("Error setting up RecaptchaVerifier:", e);
+        setError(`Failed to initialize reCAPTCHA: ${e.message}. Ensure your domain is authorized for reCAPTCHA in Firebase console.`);
+        return null;
+    }
+  };
+
+  const handleSendOtp = async (e: FormEvent) => {
+    e.preventDefault();
     setIsLoading(true);
     setError(null);
-    
-    // Diagnostic logs
-    console.log("Attempting Google Sign-In for Firebase app name:", auth.name);
-    if (auth.options && auth.options.authDomain) {
-      console.log("Firebase SDK is using authDomain:", auth.options.authDomain);
-    } else {
-      console.log("authDomain not explicitly set in Firebase app options on client-side SDK.");
+
+    if (!/^\+[1-9]\d{1,14}$/.test(phoneNumber)) {
+        setError("Invalid phone number format. Please use E.164 format (e.g., +12223334444).");
+        setIsLoading(false);
+        return;
     }
-    console.log("Current browser origin:", window.location.origin);
+    if (!fullName.trim() && !otpSent) { // Only require full name if we are in the initial "send OTP" phase for potential signup
+        setError("Please enter your full name.");
+        setIsLoading(false);
+        return;
+    }
 
-
-    const provider = new GoogleAuthProvider();
-    const targetRole = (roleParam === 'admin' ? 'admin' : 'student') as 'admin' | 'student';
+    const appVerifier = setupRecaptcha();
+    if (!appVerifier) {
+        setIsLoading(false);
+        return; 
+    }
 
     try {
-      const result = await signInWithPopup(auth, provider);
-      const signedInUser = result.user;
+      const confirmation = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+      window.confirmationResult = confirmation;
+      setOtpSent(true);
+      toast({ title: "OTP Sent", description: `An OTP has been sent to ${phoneNumber}.` });
+    } catch (e: any) {
+      console.error("Error sending OTP:", e);
+      let friendlyMessage = "Failed to send OTP. Please try again.";
+      if (e.code === 'auth/invalid-phone-number') {
+        friendlyMessage = "The phone number format is invalid.";
+      } else if (e.code === 'auth/too-many-requests') {
+        friendlyMessage = "Too many requests. Please try again later.";
+      } else if (e.code === 'auth/captcha-check-failed') {
+        friendlyMessage = "reCAPTCHA verification failed. Please ensure it's configured correctly and try again.";
+      }
+      setError(friendlyMessage + ` (Error: ${e.code})`);
+      // Ensure reCAPTCHA is rendered again if it failed or appVerifier became invalid
+      if (window.recaptchaVerifier) {
+          window.recaptchaVerifier.render().catch(renderErr => console.error("Error re-rendering reCAPTCHA", renderErr));
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
+  const handleVerifyOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError(null);
+
+    if (!window.confirmationResult) {
+      setError("OTP confirmation not available. Please request OTP first.");
+      setIsLoading(false);
+      return;
+    }
+    if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+        setError("Invalid OTP. Please enter the 6-digit code.");
+        setIsLoading(false);
+        return;
+    }
+
+    try {
+      const result = await window.confirmationResult.confirm(otp);
+      const signedInUser = result.user;
+      
       const userDocRef = doc(db, "users", signedInUser.uid);
       const userDocSnap = await getDoc(userDocRef);
+      const targetRole = (roleParam === 'admin' ? 'admin' : 'student') as 'admin' | 'student';
 
-      let finalRole = targetRole;
       let userProfileData: any;
 
-      if (!userDocSnap.exists()) {
+      if (!userDocSnap.exists()) { // New user
         userProfileData = {
           uid: signedInUser.uid,
-          email: signedInUser.email,
-          displayName: signedInUser.displayName,
-          role: targetRole, 
+          email: signedInUser.email, // Might be null with phone auth
+          displayName: fullName.trim() || signedInUser.displayName, // Use provided name
+          role: targetRole,
           photoURL: signedInUser.photoURL,
+          phoneNumber: signedInUser.phoneNumber,
         };
         await setDoc(userDocRef, userProfileData);
-      } else {
+        if (fullName.trim() && signedInUser.displayName !== fullName.trim()) {
+            await auth.currentUser?.updateProfile({ displayName: fullName.trim() });
+        }
+      } else { // Existing user
         userProfileData = userDocSnap.data();
-        finalRole = userProfileData.role || targetRole; 
-        
         const updates: any = {};
-        if (userProfileData.displayName !== signedInUser.displayName) {
-            updates.displayName = signedInUser.displayName;
+        if (fullName.trim() && userProfileData.displayName !== fullName.trim()) {
+            updates.displayName = fullName.trim();
+            if (auth.currentUser?.displayName !== fullName.trim()) {
+                 await auth.currentUser?.updateProfile({ displayName: fullName.trim() });
+            }
         }
-        if (userProfileData.photoURL !== signedInUser.photoURL) {
-            updates.photoURL = signedInUser.photoURL;
+         // Ensure role from Firestore is respected, or updated if it was different from targetRole on first login
+        if (userProfileData.role !== targetRole && !userProfileData.role) { // Only update role if not set or different from intended initial role.
+            updates.role = targetRole;
+        } else {
+            // If role exists, use it, don't let URL override it on subsequent logins
+             userProfileData.role = userProfileData.role || targetRole;
         }
-        if (userProfileData.email !== signedInUser.email) { // Also update email if it changed in Google
-            updates.email = signedInUser.email;
-        }
-        if(userProfileData.role !== finalRole) { // If targetRole was different and user existed with old role
-             updates.role = finalRole;
-        }
+
 
         if (Object.keys(updates).length > 0) {
             await setDoc(userDocRef, updates, { merge: true });
@@ -104,53 +193,33 @@ export default function LoginPage() {
         }
       }
       
-      // Manually update context because onAuthStateChanged might be slow or not re-trigger for metadata updates
-      // This is a bit of a workaround; ideally, Firestore listeners or a refresh mechanism in useAuth would handle this.
-      // For now, this ensures the role is more immediately reflected for redirection.
-      // This part is tricky; relying on onAuthStateChanged in FirebaseAuthProvider is generally better.
-      // The `authRole` from context will be updated by `FirebaseAuthProvider` eventually.
-
-      const targetDashboardPath = finalRole === 'admin' ? '/admin/dashboard' : '/student/dashboard';
+      toast({ title: "Login Successful", description: "You have been successfully logged in." });
+      const finalRoleForRedirect = userProfileData.role || targetRole;
+      const targetDashboardPath = finalRoleForRedirect === 'admin' ? '/admin/dashboard' : '/student/dashboard';
       router.push(redirectPath || targetDashboardPath);
 
     } catch (e: any) {
-      let friendlyMessage = "An unexpected error occurred during Google Sign-In.";
-      if (e.code) {
-        switch (e.code) {
-          case "auth/popup-closed-by-user":
-            friendlyMessage = "Sign-in cancelled. The Google Sign-In popup was closed.";
-            // We don't console.error this as it's a user action, not an app error.
-            break;
-          case "auth/account-exists-with-different-credential":
-            friendlyMessage = "An account already exists with the same email address but different sign-in credentials. Sign in using a provider associated with this email address.";
-            console.error("Google Sign-In Error:", e);
-            break;
-          case "auth/unauthorized-domain":
-            friendlyMessage = `Domain not authorized. Ensure "${window.location.hostname}" is added to the authorized domains in your Firebase project settings. (Firebase error: auth/unauthorized-domain)`;
-            console.error("Google Sign-In Error:", e);
-            break;
-          default:
-            friendlyMessage = e.message || "Failed to sign in with Google.";
-            console.error("Google Sign-In Error:", e);
-        }
-      } else {
-        console.error("Google Sign-In Error:", e);
+      console.error("Error verifying OTP:", e);
+      let friendlyMessage = "Failed to verify OTP. Please try again.";
+      if (e.code === 'auth/invalid-verification-code') {
+        friendlyMessage = "Invalid OTP. Please check the code and try again.";
+      } else if (e.code === 'auth/code-expired') {
+        friendlyMessage = "The OTP has expired. Please request a new one.";
       }
-      setError(friendlyMessage);
+      setError(friendlyMessage + ` (Error: ${e.code})`);
     } finally {
       setIsLoading(false);
     }
   };
 
-
-  if (authLoading && !user) { 
+  if (authLoading && !user) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
       </div>
     );
   }
-  
+
   if (user && !authLoading) {
      return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -159,7 +228,6 @@ export default function LoginPage() {
       </div>
     );
   }
-
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
@@ -172,7 +240,7 @@ export default function LoginPage() {
             AttendEase Portal
           </CardTitle>
           <CardDescription>
-            Sign in to the {roleParam === 'admin' ? 'Admin' : 'Student'} Portal using your Google Account.
+            Sign in to the {roleParam === 'admin' ? 'Admin' : 'Student'} Portal using your Phone Number.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -183,19 +251,64 @@ export default function LoginPage() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <Button 
-            onClick={handleGoogleSignIn} 
-            className="w-full" 
-            disabled={isLoading || authLoading}
-            variant="outline"
-          >
-            {isLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <GoogleIcon />
-            )}
-            {isLoading ? 'Processing...' : 'Sign In with Google'}
-          </Button>
+
+          {!otpSent ? (
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              <div>
+                <Label htmlFor="fullName" className="flex items-center"><User className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
+                <Input
+                  id="fullName"
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <div>
+                <Label htmlFor="phoneNumber" className="flex items-center"><Smartphone className="mr-2 h-4 w-4 text-primary/80" />Phone Number</Label>
+                <Input
+                  id="phoneNumber"
+                  type="tel"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="e.g., +12223334444"
+                  required
+                  disabled={isLoading}
+                />
+                <p className="text-xs text-muted-foreground mt-1">Include country code (e.g., +1 for US).</p>
+              </div>
+              <div ref={recaptchaContainerRef}></div> {/* reCAPTCHA will render here (invisibly) */}
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Smartphone className="mr-2 h-4 w-4" />}
+                {isLoading ? 'Sending OTP...' : 'Send OTP'}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div>
+                <Label htmlFor="otp" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Enter OTP</Label>
+                <Input
+                  id="otp"
+                  type="text"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  placeholder="6-digit code"
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                {isLoading ? 'Verifying...' : 'Verify OTP & Sign In'}
+              </Button>
+              <Button variant="link" size="sm" onClick={() => { setOtpSent(false); setError(null); /* Reset reCAPTCHA? */ }} disabled={isLoading}>
+                Change phone number or resend OTP
+              </Button>
+            </form>
+          )}
         </CardContent>
         <CardFooter className="flex-col items-center gap-2">
           <p className="text-xs text-muted-foreground px-4 text-center">
@@ -211,3 +324,10 @@ export default function LoginPage() {
     </div>
   );
 }
+
+// Helper for toast (can be moved to a shared util if not already)
+import { toast as shadToast } from '@/hooks/use-toast'; 
+// Renamed to avoid conflict with local toast variable if any
+const toast = ({ title, description, variant }: { title: string; description: string; variant?: 'default' | 'destructive' }) => {
+  shadToast({ title, description, variant });
+};

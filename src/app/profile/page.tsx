@@ -9,20 +9,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { UserCircle2, Mail, Edit3, Save, Shield, ArrowLeft, Loader2, KeyRound } from 'lucide-react';
+import { UserCircle2, Mail, Edit3, Save, Shield, ArrowLeft, Loader2, KeyRound, Smartphone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useAuth, type UserProfile as AuthUserProfile } from '@/providers/firebase-auth-provider';
-import { updateProfile as updateFirebaseAuthProfile, updateEmail, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { updateProfile as updateFirebaseAuthProfile } from 'firebase/auth'; // Removed email related imports
 import { auth, db } from '@/lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
-  email: z.string().email("Invalid email address."), // Will be disabled for Google users
+  // Email is now optional as phone is primary. Could be removed entirely if not needed.
+  email: z.string().email("Invalid email address.").optional().or(z.literal('')), 
 });
 
 type ProfileFormData = z.infer<typeof profileFormSchema>;
@@ -32,8 +33,7 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
-  const [currentPasswordForEmailChange, setCurrentPasswordForEmailChange] = useState('');
-  const [isGoogleProvider, setIsGoogleProvider] = useState(false);
+  // Removed currentPasswordForEmailChange and isGoogleProvider states
 
   const form = useForm<ProfileFormData>({
     resolver: zodResolver(profileFormSchema),
@@ -44,11 +44,6 @@ export default function ProfilePage() {
   });
   
   useEffect(() => {
-    if (user) {
-      const googleProvider = user.providerData.some(provider => provider.providerId === "google.com");
-      setIsGoogleProvider(googleProvider);
-    }
-
     if (userProfile) {
       form.reset({ 
         name: userProfile.displayName || user?.displayName || '', 
@@ -57,7 +52,7 @@ export default function ProfilePage() {
     } else if (user && !userProfile && !authLoading) { 
         form.reset({
             name: user.displayName || '',
-            email: user.email || '',
+            email: user.email || '', // Firebase Auth user might still have an email
         });
     }
   }, [userProfile, user, authLoading, form, isEditing]);
@@ -86,47 +81,38 @@ export default function ProfilePage() {
       const currentFbUser = auth.currentUser;
       const updatesForFirestore: Partial<AuthUserProfile> = {};
 
-      // Name update - always allowed
-      if (data.name !== (userProfile?.displayName || currentFbUser.displayName)) {
+      // Name update
+      if (data.name && data.name !== (userProfile?.displayName || currentFbUser.displayName)) {
         await updateFirebaseAuthProfile(currentFbUser, { displayName: data.name });
         updatesForFirestore.displayName = data.name;
         profileUpdated = true;
       }
 
-      // Email update - only if not a Google provider and email has changed
-      if (!isGoogleProvider && data.email !== (userProfile?.email || currentFbUser.email)) {
-        if (!currentPasswordForEmailChange) {
-          toast({ title: "Email Change Failed", description: "Current password needed to change email.", variant: "destructive" });
-          setIsLoadingForm(false);
-          return;
-        }
-        if (!currentFbUser.email) {
-            toast({ title: "Error", description: "Current user email not found for reauthentication.", variant: "destructive" });
-            setIsLoadingForm(false);
-            return;
-        }
-        const credential = EmailAuthProvider.credential(currentFbUser.email, currentPasswordForEmailChange);
-        await reauthenticateWithCredential(currentFbUser, credential);
-        await updateEmail(currentFbUser, data.email);
-        updatesForFirestore.email = data.email;
-        setCurrentPasswordForEmailChange(''); // Clear password after use
-        profileUpdated = true;
+      // Optional Email update (if field is kept and value changes)
+      // Phone number is the primary identifier and not typically changed here.
+      // Email change logic is removed as it's complex with re-authentication and less relevant for phone auth.
+      if (data.email !== undefined && data.email !== (userProfile?.email || currentFbUser.email)) {
+          // Simple update if email is part of profile, but no re-auth for it.
+          // For actual email change with verification, a separate flow would be needed.
+          updatesForFirestore.email = data.email || null; // Store as null if empty string
+          profileUpdated = true;
       }
       
       if (Object.keys(updatesForFirestore).length > 0) {
         const userDocRef = doc(db, "users", currentFbUser.uid);
-        // Ensure photoURL and role are preserved if they exist, only merge what's changed
-        const existingProfileData = userProfile || {};
-        const dataToSet = { 
-            ...existingProfileData, 
-            ...updatesForFirestore, 
-            uid: currentFbUser.uid // Ensure UID is always present
+        const existingProfileData = userProfile || { uid: currentFbUser.uid, role: authRole, phoneNumber: currentFbUser.phoneNumber };
+        
+        const dataToSet: AuthUserProfile = {
+            uid: existingProfileData.uid,
+            role: existingProfileData.role,
+            phoneNumber: existingProfileData.phoneNumber || currentFbUser.phoneNumber, // Ensure phone is always there
+            displayName: updatesForFirestore.displayName !== undefined ? updatesForFirestore.displayName : existingProfileData.displayName,
+            email: updatesForFirestore.email !== undefined ? updatesForFirestore.email : existingProfileData.email,
+            photoURL: existingProfileData.photoURL || currentFbUser.photoURL, // Preserve photoURL
         };
-         if (dataToSet.role === null && authRole) { // If role from firestore was null but context had one
-            dataToSet.role = authRole;
-        }
+
         await setDoc(userDocRef, dataToSet, { merge: true });
-        updateUserProfileInContext(updatesForFirestore); 
+        updateUserProfileInContext(dataToSet); 
       }
       
       if(profileUpdated) {
@@ -144,13 +130,7 @@ export default function ProfilePage() {
     } catch (error: any) {
       console.error("Profile update error:", error);
       let friendlyMessage = "Could not update profile. Please try again.";
-      if (error.code === "auth/wrong-password") {
-        friendlyMessage = "Incorrect current password. Email not updated.";
-      } else if (error.code === "auth/requires-recent-login") {
-        friendlyMessage = "This operation is sensitive and requires recent authentication. Please log out and log back in.";
-      } else if (error.code === "auth/email-already-in-use") {
-        friendlyMessage = "The new email address is already in use by another account.";
-      } else if (error.code) {
+      if (error.code) {
         friendlyMessage = error.message;
       }
       toast({
@@ -191,7 +171,8 @@ export default function ProfilePage() {
   }
   
   const currentDisplayName = userProfile?.displayName || user?.displayName || "User";
-  const currentEmail = userProfile?.email || user?.email || "user@example.com";
+  const currentEmail = userProfile?.email || user?.email || ""; // Default to empty string
+  const currentPhoneNumber = userProfile?.phoneNumber || user?.phoneNumber || "Not available";
   const currentPhotoURL = userProfile?.photoURL || user?.photoURL || `https://picsum.photos/seed/${user?.uid || 'defaultUser'}/200/200`;
 
 
@@ -214,7 +195,6 @@ export default function ProfilePage() {
               <CardDescription className="flex items-center justify-center">
                 <Shield className="h-4 w-4 mr-1 text-muted-foreground" />
                  {authRole ? `${authRole.charAt(0).toUpperCase() + authRole.slice(1)} Account` : 'Verified User'}
-                 {isGoogleProvider && <span className="ml-2 text-xs text-muted-foreground">(Signed in with Google)</span>}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -233,42 +213,32 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="phoneNumberProfile" className="flex items-center">
+                    <Smartphone className="h-4 w-4 mr-2 text-primary" /> Phone Number
+                  </Label>
+                  <Input
+                    id="phoneNumberProfile"
+                    type="tel"
+                    value={currentPhoneNumber}
+                    disabled // Phone number not editable here
+                    className="bg-muted/50 border-0 cursor-default"
+                  />
+                   <p className="text-xs text-muted-foreground mt-1">Phone number is used for login and cannot be changed here.</p>
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="email" className="flex items-center">
-                    <Mail className="h-4 w-4 mr-2 text-primary" /> Email Address
+                    <Mail className="h-4 w-4 mr-2 text-primary" /> Email Address (Optional)
                   </Label>
                   <Input
                     id="email"
                     type="email"
                     {...form.register("email")}
-                    disabled={!isEditing || isLoadingForm || isGoogleProvider}
-                    className={(!isEditing || isGoogleProvider) ? "bg-muted/50 border-0 cursor-default" : ""}
-                    title={isGoogleProvider ? "Email managed by Google" : ""}
+                    disabled={!isEditing || isLoadingForm}
+                    className={(!isEditing) ? "bg-muted/50 border-0 cursor-default" : ""}
                   />
-                   {isGoogleProvider && isEditing && <p className="text-xs text-muted-foreground mt-1">Email is managed by Google and cannot be changed here.</p>}
                   {form.formState.errors.email && <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>}
                 </div>
-
-                 {isEditing && !isGoogleProvider && form.getValues("email") !== currentEmail && (
-                  <div className="space-y-2">
-                      <Label htmlFor="currentPasswordForEmailChange" className="flex items-center">
-                        <KeyRound className="h-4 w-4 mr-2 text-primary" /> Current Password (to change email)
-                      </Label>
-                      <Input 
-                        id="currentPasswordForEmailChange" 
-                        type="password" 
-                        placeholder="Enter current password"
-                        value={currentPasswordForEmailChange}
-                        onChange={(e) => setCurrentPasswordForEmailChange(e.target.value)}
-                        disabled={isLoadingForm}
-                       />
-                  </div>
-                )}
-
-                {!isGoogleProvider && !isEditing && (
-                  <div className="text-sm text-muted-foreground">
-                    Password changes are handled separately (e.g., "Forgot Password" on login or a dedicated "Change Password" page if needed).
-                  </div>
-                )}
                 
                 <CardFooter className="flex justify-between items-center p-0 pt-6">
                   <Button type="button" variant="outline" onClick={() => router.back()} disabled={isLoadingForm || isEditing}>
@@ -277,10 +247,10 @@ export default function ProfilePage() {
                   <div className="flex gap-2">
                     {isEditing ? (
                       <>
-                        <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: currentDisplayName, email: currentEmail }); setCurrentPasswordForEmailChange(''); }} disabled={isLoadingForm}>
+                        <Button type="button" variant="outline" onClick={() => { setIsEditing(false); form.reset({ name: currentDisplayName, email: currentEmail }); }} disabled={isLoadingForm}>
                           Cancel
                         </Button>
-                        <Button type="submit" disabled={isLoadingForm || (isGoogleProvider && form.getValues("email") !== currentEmail && data.name === (userProfile?.displayName || currentFbUser.displayName))}>
+                        <Button type="submit" disabled={isLoadingForm}>
                           {isLoadingForm ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" /> }
                            {isLoadingForm ? 'Saving...' : 'Save Changes'}
                         </Button>
@@ -300,3 +270,4 @@ export default function ProfilePage() {
     </AppShell>
   );
 }
+
