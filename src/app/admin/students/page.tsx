@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { Student, StudentAttendanceSummary } from '@/types';
+import type { Student } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -33,8 +33,10 @@ import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 
-// Mock data - replace with API calls
-const mockStudentsData: Student[] = [
+const STUDENTS_STORAGE_KEY = 'attendeaseStudents';
+
+// Initial mock data if localStorage is empty
+const initialMockStudentsData: Student[] = [
   { id: 's001', name: 'Alice Wonderland', email: 'alice@example.com', studentIdNumber: 'S1001' },
   { id: 's002', name: 'Bob The Builder', email: 'bob@example.com', studentIdNumber: 'S1002' },
   { id: 's003', name: 'Charlie Brown', email: 'charlie@example.com', studentIdNumber: 'S1003' },
@@ -68,8 +70,15 @@ export default function AdminStudentsPage() {
   });
 
   useEffect(() => {
-    setStudents(mockStudentsData);
-    setFilteredStudents(mockStudentsData);
+    if (typeof window !== 'undefined') {
+      const storedStudents = localStorage.getItem(STUDENTS_STORAGE_KEY);
+      if (storedStudents) {
+        setStudents(JSON.parse(storedStudents));
+      } else {
+        setStudents(initialMockStudentsData);
+        localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(initialMockStudentsData));
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -82,25 +91,33 @@ export default function AdminStudentsPage() {
   }, [searchTerm, students]);
   
   useEffect(() => {
-    if (editingStudent) {
-      form.reset(editingStudent);
-    } else {
-      form.reset({ name: '', email: '', studentIdNumber: '' });
+    if (isDialogOpen) {
+      if (editingStudent) {
+        form.reset(editingStudent);
+      } else {
+        form.reset({ name: '', email: '', studentIdNumber: '' });
+      }
     }
-  }, [editingStudent, form, isDialogOpen]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingStudent, isDialogOpen]); // form.reset removed from dependencies to prevent potential loops
 
   const onSubmit = (data: StudentFormData) => {
+    let updatedStudents: Student[];
     if (editingStudent) {
-      setStudents(prev => prev.map(s => s.id === editingStudent.id ? { ...s, ...data, id: editingStudent.id } : s));
+      updatedStudents = students.map(s => s.id === editingStudent.id ? { ...s, ...data, id: editingStudent.id } : s);
       toast({ title: "Student Updated", description: `${data.name} has been successfully updated.` });
     } else {
       const newStudent = { ...data, id: `student-${Date.now()}` };
-      setStudents(prev => [...prev, newStudent]);
+      updatedStudents = [...students, newStudent];
       toast({ title: "Student Added", description: `${data.name} has been successfully added.` });
+    }
+    setStudents(updatedStudents);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(updatedStudents));
     }
     setEditingStudent(null);
     setIsDialogOpen(false);
-    form.reset();
+    // Form reset is now handled by the useEffect for isDialogOpen/editingStudent
   };
 
   const handleEdit = (student: Student) => {
@@ -109,15 +126,19 @@ export default function AdminStudentsPage() {
   };
 
   const handleDelete = (studentId: string) => {
-    setStudents(prev => prev.filter(s => s.id !== studentId));
+    const updatedStudents = students.filter(s => s.id !== studentId);
+    setStudents(updatedStudents);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(updatedStudents));
+    }
     toast({ title: "Student Deleted", description: "The student has been successfully deleted.", variant: 'destructive' });
   };
 
   return (
     <AppShell pageTitle="Manage Students">
-      <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if(!open) setEditingStudent(null); }}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if(!open) { setEditingStudent(null); form.reset({ name: '', email: '', studentIdNumber: '' }); } }}>
         <DialogTrigger asChild>
-          <Button className="mb-6">
+          <Button className="mb-6 hover:bg-primary/90 transition-colors">
             <PlusCircle className="mr-2 h-4 w-4" /> Add New Student
           </Button>
         </DialogTrigger>
@@ -146,18 +167,18 @@ export default function AdminStudentsPage() {
             </div>
             <DialogFooter>
                <DialogClose asChild>
-                <Button type="button" variant="outline" onClick={() => { setEditingStudent(null); form.reset(); }}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => { setEditingStudent(null); form.reset({ name: '', email: '', studentIdNumber: ''}); setIsDialogOpen(false); }} className="hover:bg-accent hover:text-accent-foreground transition-colors">Cancel</Button>
               </DialogClose>
-              <Button type="submit">{editingStudent ? 'Save Changes' : 'Add Student'}</Button>
+              <Button type="submit" className="hover:bg-primary/90 transition-colors">{editingStudent ? 'Save Changes' : 'Add Student'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      <Card>
+      <Card className="hover:shadow-xl transition-shadow duration-300 ease-in-out">
         <CardHeader className="border-b">
           <CardTitle>Student List</CardTitle>
-          <CardDescription>View, add, edit, or remove student records.</CardDescription>
+          <CardDescription>View, add, edit, or remove student records. Student data is persisted in Local Storage for this prototype.</CardDescription>
           <div className="relative mt-4">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -182,20 +203,21 @@ export default function AdminStudentsPage() {
               </TableHeader>
               <TableBody>
                 {filteredStudents.map((student) => (
-                  <TableRow key={student.id}>
+                  <TableRow key={student.id} className="hover:bg-muted/50 transition-colors">
                     <TableCell className="font-medium">{student.name}</TableCell>
                     <TableCell className="hidden md:table-cell">{student.email}</TableCell>
                     <TableCell className="hidden sm:table-cell">{student.studentIdNumber}</TableCell>
                     <TableCell className="text-right space-x-1 sm:space-x-2">
-                       <Button variant="outline" size="icon" asChild title="View Details">
-                        <Link href={`/admin/students/${student.id}`}>
+                       <Button variant="outline" size="icon" asChild title="View Details (Placeholder)">
+                        {/* Link to a potential student detail page - not implemented in this prototype scope */}
+                        {/* <Link href={`/admin/students/${student.id}`}> */}
                           <Eye className="h-4 w-4" />
-                        </Link>
+                        {/* </Link> */}
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(student)} title="Edit">
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(student)} title="Edit" className="hover:bg-accent transition-colors">
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(student.id)} title="Delete">
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(student.id)} title="Delete" className="hover:bg-destructive/20 transition-colors">
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </TableCell>
