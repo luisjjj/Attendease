@@ -1,21 +1,10 @@
 
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { PageTransitionWrapper } from '@/components/layout/page-transition-wrapper';
-// import { FirebaseAuthProvider } from '@/providers/firebase-auth-provider'; // Old provider
-import { CustomAuthProvider } from '@/providers/custom-auth-provider'; // New PIN Auth Provider
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
+import { ConvexProvider } from '@/components/providers/convex-provider';
+import { CustomAuthProvider } from '@/providers/custom-auth-provider';
 
 export const metadata: Metadata = {
   title: 'AttendEase - Student Attendance Tracker',
@@ -29,12 +18,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gradient-to-br from-background to-muted/10 text-foreground`}>
-        <CustomAuthProvider> {/* Use new CustomAuthProvider */}
-          <PageTransitionWrapper>
-            {children}
-          </PageTransitionWrapper>
-        </CustomAuthProvider>
+      <body className="antialiased" style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif' }}>
+        <ConvexProvider>
+          <CustomAuthProvider>
+            <PageTransitionWrapper>
+              {children}
+            </PageTransitionWrapper>
+          </CustomAuthProvider>
+        </ConvexProvider>
         <Toaster />
       </body>
     </html>
