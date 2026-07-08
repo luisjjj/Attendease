@@ -1,65 +1,49 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
-import type { Class, StudentAttendanceSummary } from '@/types';
+import { useQuery } from 'convex/react';
+import { api } from '../../../../convex/_generated/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { Users, BookOpen, Percent, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react'; // Changed BookOpenText to BookOpen
+import { Users, Percent, TrendingUp, TrendingDown, AlertCircle } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-
-// Mock data - replace with API calls
-const mockClasses: Class[] = [
-  { id: 'math101', name: 'Mathematics 101', instructor: 'Dr. Carter', room: 'A301', schedule: [], totalStudents: 30, attendanceRate: 92 },
-  { id: 'phy202', name: 'Physics for Engineers', instructor: 'Prof. Davis', room: 'Lab 2B', schedule: [], totalStudents: 25, attendanceRate: 88 },
-  { id: 'cs305', name: 'Data Structures', instructor: 'Dr. Lee', room: 'CS105', schedule: [], totalStudents: 40, attendanceRate: 95 },
-  { id: 'his100', name: 'World History', instructor: 'Dr. Smith', room: 'Hum210', schedule: [], totalStudents: 35, attendanceRate: 78 },
-];
-
-const mockOverallAttendance = {
-  totalStudents: 130,
-  overallRate: 88.25,
-  bestPerformingClass: { name: 'Data Structures', rate: 95 },
-  lowestPerformingClass: { name: 'World History', rate: 78 },
-};
-
-const mockStudentAttendance: StudentAttendanceSummary[] = [
-  { student: { id: 's001', name: 'Alice Wonderland', email: '', studentIdNumber: '' }, classId: 'math101', className: 'Math', presentCount: 28, absentCount: 2, lateCount: 0, overallAttendance: 93.3 },
-  { student: { id: 's002', name: 'Bob The Builder', email: '', studentIdNumber: '' }, classId: 'math101', className: 'Math', presentCount: 25, absentCount: 5, lateCount: 0, overallAttendance: 83.3 },
-  // ... more student data
-];
+import { Loader2 } from 'lucide-react';
 
 const COLORS_PIE = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
 export default function AdminDashboardPage() {
-  const [classesData, setClassesData] = useState<Class[]>([]);
-  const [overallStats, setOverallStats] = useState(mockOverallAttendance);
+  const classesData = useQuery(api.classes.list);
+  const studentsData = useQuery(api.students.list);
 
-  useEffect(() => {
-    // Fetch data
-    setClassesData(mockClasses);
-    // Simulate fetching overall stats, or calculate them client-side if needed
-  }, []);
+  if (classesData === undefined || studentsData === undefined) {
+    return (
+      <AppShell pageTitle="Admin Dashboard - Attendance Overview">
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
 
+  const totalStudents = studentsData.length;
   const classAttendanceChartData = classesData.map(c => ({
     name: c.name,
-    Attendance: c.attendanceRate,
-    Students: c.totalStudents,
+    Attendance: 0,
+    Students: 0,
   }));
-  
+
   const attendanceDistributionData = [
-    { name: '90-100%', value: classesData.filter(c => c.attendanceRate && c.attendanceRate >= 90).length },
-    { name: '80-89%', value: classesData.filter(c => c.attendanceRate && c.attendanceRate >= 80 && c.attendanceRate < 90).length },
-    { name: '70-79%', value: classesData.filter(c => c.attendanceRate && c.attendanceRate >= 70 && c.attendanceRate < 80).length },
-    { name: '<70%', value: classesData.filter(c => c.attendanceRate && c.attendanceRate < 70).length },
+    { name: '90-100%', value: 0 },
+    { name: '80-89%', value: 0 },
+    { name: '70-79%', value: 0 },
+    { name: '<70%', value: 0 },
   ].filter(d => d.value > 0);
 
   const chartConfig = {
     Attendance: { label: "Attendance (%)", color: "hsl(var(--chart-1))" },
     Students: { label: "Students", color: "hsl(var(--chart-2))" },
   };
-
 
   return (
     <AppShell pageTitle="Admin Dashboard - Attendance Overview">
@@ -70,38 +54,38 @@ export default function AdminDashboardPage() {
             <Users className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{overallStats.totalStudents}</div>
+            <div className="text-2xl font-bold">{totalStudents}</div>
             <p className="text-xs text-muted-foreground">Across all registered classes</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Overall Attendance Rate</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Classes</CardTitle>
             <Percent className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{overallStats.overallRate.toFixed(1)}%</div>
-            <p className="text-xs text-muted-foreground">Average across all classes</p>
+            <div className="text-2xl font-bold">{classesData.length}</div>
+            <p className="text-xs text-muted-foreground">Active classes in system</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Top Performing Class</CardTitle>
-            <TrendingUp className="h-5 w-5 text-primary" /> 
+            <TrendingUp className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-lg font-bold">{overallStats.bestPerformingClass.name}</div>
-            <p className="text-xs text-muted-foreground">{overallStats.bestPerformingClass.rate}% attendance</p>
+            <div className="text-lg font-bold">{classesData[0]?.name || 'N/A'}</div>
+            <p className="text-xs text-muted-foreground">No attendance data yet</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Class Needs Attention</CardTitle>
-            <TrendingDown className="h-5 w-5 text-destructive" /> 
+            <TrendingDown className="h-5 w-5 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-lg font-bold">{overallStats.lowestPerformingClass.name}</div>
-            <p className="text-xs text-muted-foreground">{overallStats.lowestPerformingClass.rate}% attendance</p>
+            <div className="text-lg font-bold">{classesData[classesData.length - 1]?.name || 'N/A'}</div>
+            <p className="text-xs text-muted-foreground">No attendance data yet</p>
           </CardContent>
         </Card>
       </div>
@@ -148,17 +132,6 @@ export default function AdminDashboardPage() {
                         cy="50%"
                         outerRadius={100}
                         labelLine={false}
-                        label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index, name }) => {
-                            const RADIAN = Math.PI / 180;
-                            const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
-                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
-                            return (
-                                <text x={x} y={y} fill="hsl(var(--card-foreground))" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize="10px">
-                                {`${name} (${(percent * 100).toFixed(0)}%)`}
-                                </text>
-                            );
-                        }}
                     >
                         {attendanceDistributionData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS_PIE[index % COLORS_PIE.length]} />
@@ -171,11 +144,11 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
       </div>
-      
+
       {classesData.length === 0 && (
          <Card className="mt-6">
             <CardHeader className="items-center text-center">
-              <AlertCircle className="h-12 w-12 text-accent mb-2" /> 
+              <AlertCircle className="h-12 w-12 text-accent mb-2" />
               <CardTitle>No Data Available</CardTitle>
               <CardDescription>There is no class or attendance data to display yet. Start by adding classes and students.</CardDescription>
             </CardHeader>
@@ -184,5 +157,3 @@ export default function AdminDashboardPage() {
     </AppShell>
   );
 }
-
-

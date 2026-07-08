@@ -1,199 +1,173 @@
-
 "use client";
 
-import { useState, useEffect } from 'react';
-import type { AttendanceRecord, Student, Class } from '@/types';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableCaption,
-} from "@/components/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
+import { useQuery, useMutation } from 'convex/react';
+import { api } from '../../../../convex/_generated/api';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, XCircle, Clock, Hourglass, Filter, ListChecks, AlertTriangle } from 'lucide-react';
-import { AppShell } from '@/components/layout/app-shell';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { format as formatDateFns } from 'date-fns'; // Correct import
-import { cn } from '@/lib/utils';
-
-
-// Mock data - replace with API calls
-const mockStudents: Student[] = [
-  { id: 's001', name: 'Awar Beston', email: 'awar@gmail.com', studentIdNumber: 'S1001' },
-  { id: 's002', name: 'Bob Reynolds', email: 'bob669@gmail.com', studentIdNumber: 'S1002' },
-  { id: 's003', name: 'Atetan Gabriel', email: 'atetan123@gmail.com', studentIdNumber: 'S1003' },
-];
-
-const mockClasses: Class[] = [
-  { id: 'math101', name: 'Mathematics 101', instructor: 'Dr. Carter', room: 'A301', schedule: [] },
-  { id: 'phy202', name: 'Physics for Engineers', instructor: 'Prof. Davis', room: 'Lab 2B', schedule: [] },
-];
-
-const mockAttendanceRecords: AttendanceRecord[] = [
-  { id: 'att001', studentId: 's001', classId: 'math101', date: '2024-05-20', status: 'present', markedByStudent: true },
-  { id: 'att002', studentId: 's002', classId: 'math101', date: '2024-05-20', status: 'absent', notes: 'Reported sick' },
-  { id: 'att003', studentId: 's003', classId: 'math101', date: '2024-05-20', status: 'present' },
-  { id: 'att004', studentId: 's001', classId: 'phy202', date: '2024-05-21', status: 'late', markedByStudent: true, notes: 'Traffic delay' },
-  { id: 'att005', studentId: 's002', classId: 'phy202', date: '2024-05-21', status: 'present' },
-  { id: 'att006', studentId: 's003', classId: 'phy202', date: '2024-05-21', status: 'pending' }, // Example of pending
-];
-
-const getStatusBadge = (status: AttendanceRecord['status']) => {
-  switch (status) {
-    case 'present': return <Badge variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90"><CheckCircle className="mr-1 h-3 w-3" />Present</Badge>;
-    case 'absent': return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Absent</Badge>;
-    case 'late': return <Badge variant="secondary" className="bg-accent text-accent-foreground hover:bg-accent/90"><Clock className="mr-1 h-3 w-3" />Late</Badge>;
-    case 'pending': return <Badge variant="outline" className="text-muted-foreground border-muted-foreground/50"><Hourglass className="mr-1 h-3 w-3" />Pending</Badge>;
-    default: return <Badge variant="outline">Unknown</Badge>;
-  }
-};
+import { Plus, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { AppShell } from '@/components/layout/app-shell';
 
 export default function AdminRecordsPage() {
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [filteredRecords, setFilteredRecords] = useState<AttendanceRecord[]>([]);
-  const [studentsMap, setStudentsMap] = useState<Record<string, Student>>({});
-  const [classesMap, setClassesMap] = useState<Record<string, Class>>({});
-  
-  // Filters
-  const [selectedClass, setSelectedClass] = useState<string>('all');
-  const [selectedStudent, setSelectedStudent] = useState<string>('all');
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
-  const [selectedStatus, setSelectedStatus] = useState<AttendanceRecord['status'] | 'all'>('all');
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [isAddRecordOpen, setIsAddRecordOpen] = useState(false);
 
-  useEffect(() => {
-    // Fetch data
-    setRecords(mockAttendanceRecords);
-    setStudentsMap(mockStudents.reduce((acc, s) => ({ ...acc, [s.id]: s }), {}));
-    setClassesMap(mockClasses.reduce((acc, c) => ({ ...acc, [c.id]: c }), {}));
-  }, []);
+  const classesData = useQuery(api.classes.list);
+  const studentsData = useQuery(api.students.list);
+  const recordsData = useQuery(
+    api.attendance.listByClass,
+    selectedClassId ? { classId: selectedClassId } : "skip"
+  );
+  const markAttendance = useMutation(api.attendance.mark);
 
-  useEffect(() => {
-    let tempRecords = [...records];
-    if (selectedClass !== 'all') {
-      tempRecords = tempRecords.filter(r => r.classId === selectedClass);
+  const handleAddRecord = async () => {
+    if (selectedClassId && selectedStudentId && selectedDate) {
+      await markAttendance({
+        classId: selectedClassId,
+        studentId: selectedStudentId,
+        date: selectedDate,
+        status: "present",
+      });
+      setIsAddRecordOpen(false);
+      setSelectedClassId('');
+      setSelectedStudentId('');
+      setSelectedDate(new Date().toISOString().split('T')[0]);
     }
-    if (selectedStudent !== 'all') {
-      tempRecords = tempRecords.filter(r => r.studentId === selectedStudent);
-    }
-    if (selectedDate) {
-      tempRecords = tempRecords.filter(r => r.date === formatDateFns(selectedDate, 'yyyy-MM-dd'));
-    }
-    if (selectedStatus !== 'all') {
-      tempRecords = tempRecords.filter(r => r.status === selectedStatus);
-    }
-    setFilteredRecords(tempRecords);
-  }, [records, selectedClass, selectedStudent, selectedDate, selectedStatus]);
-
-  const clearFilters = () => {
-    setSelectedClass('all');
-    setSelectedStudent('all');
-    setSelectedDate(undefined);
-    setSelectedStatus('all');
   };
 
-  const formatDateDisplay = (dateString: string) => {
-    return formatDateFns(new Date(dateString), 'MMM dd, yyyy');
-  };
+  if (classesData === undefined || studentsData === undefined) {
+    return (
+      <AppShell pageTitle="Attendance Records">
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell pageTitle="Attendance Records">
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle>Filter Attendance Records</CardTitle>
-          <CardDescription>Refine the list of attendance records using the filters below.</CardDescription>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 pt-4">
-            <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger><SelectValue placeholder="Filter by Class" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Classes</SelectItem>
-                {mockClasses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={selectedStudent} onValueChange={setSelectedStudent}>
-              <SelectTrigger><SelectValue placeholder="Filter by Student" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Students</SelectItem>
-                {mockStudents.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant={"outline"}
-                  className={cn(
-                    "justify-start text-left font-normal w-full",
-                    !selectedDate && "text-muted-foreground"
-                  )}
-                >
-                  {selectedDate ? formatDateFns(selectedDate, "PPP") : <span>Pick a date</span>}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
-                <Calendar
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-            <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value as AttendanceRecord['status'] | 'all')}>
-              <SelectTrigger><SelectValue placeholder="Filter by Status" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="present">Present</SelectItem>
-                <SelectItem value="absent">Absent</SelectItem>
-                <SelectItem value="late">Late</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button onClick={clearFilters} variant="outline" className="w-full">Clear Filters</Button>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-6">
-          {filteredRecords.length > 0 ? (
-            <Table>
-              <TableCaption>A list of student attendance records.</TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead className="hidden md:table-cell">Class</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="hidden sm:table-cell">Notes</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRecords.map((record) => (
-                  <TableRow key={record.id}>
-                    <TableCell className="font-medium">{studentsMap[record.studentId]?.name || 'N/A'}</TableCell>
-                    <TableCell className="hidden md:table-cell">{classesMap[record.classId]?.name || 'N/A'}</TableCell>
-                    <TableCell>{formatDateDisplay(record.date)}</TableCell>
-                    <TableCell>{getStatusBadge(record.status)}</TableCell>
-                    <TableCell className="hidden sm:table-cell text-xs">{record.notes || '-'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="text-center py-10">
-              <ListChecks className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground">
-                No attendance records match your current filters.
-              </p>
-              <Button onClick={clearFilters} variant="link" className="mt-2">Try clearing filters</Button>
+      <div className="flex items-center justify-between mb-6">
+        <p className="text-muted-foreground">View and manage individual attendance entries.</p>
+        <Dialog open={isAddRecordOpen} onOpenChange={setIsAddRecordOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2">
+              <Plus className="h-4 w-4" /> Add Manual Record
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Add Attendance Record</DialogTitle>
+              <DialogDescription>Manually add an attendance record for a student in a class.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">Class</Label>
+                <Select value={selectedClassId} onValueChange={setSelectedClassId}>
+                  <SelectTrigger className="col-span-3"><SelectValue placeholder="Select Class" /></SelectTrigger>
+                  <SelectContent>
+                    {classesData.map((c) => (
+                      <SelectItem key={c._id} value={c._id}>{c.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">Student</Label>
+                <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
+                  <SelectTrigger className="col-span-3"><SelectValue placeholder="Select Student" /></SelectTrigger>
+                  <SelectContent>
+                    {studentsData.map((s) => (
+                      <SelectItem key={s._id} value={s._id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">Date</Label>
+                <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="col-span-3 border rounded p-2" />
+              </div>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsAddRecordOpen(false)}>Cancel</Button>
+              <Button type="submit" onClick={handleAddRecord} disabled={!selectedClassId || !selectedStudentId || !selectedDate}>Save Record</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle>Filter by Class</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <Select value={selectedClassId} onValueChange={setSelectedClassId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a class to view records" />
+              </SelectTrigger>
+              <SelectContent>
+                {classesData.map((c) => (
+                  <SelectItem key={c._id} value={c._id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle>Attendance Log</CardTitle>
+            <CardDescription>Showing records for {classesData.find(c => c._id === selectedClassId)?.name || 'selected class'}</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6">
+            {recordsData === undefined || !selectedClassId ? (
+              <div className="text-center py-4 text-muted-foreground">Please select a class to view records.</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Student ID</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recordsData.map((r) => {
+                    const student = studentsData.find(s => s._id === r.studentId);
+                    return (
+                      <TableRow key={r._id}>
+                        <TableCell>{student?.studentId || 'N/A'}</TableCell>
+                        <TableCell>{student?.name || 'N/A'}</TableCell>
+                        <TableCell>{r.date}</TableCell>
+                        <TableCell>
+                          <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                            r.status === 'present' ? 'bg-green-100 text-green-800' : 
+                            r.status === 'absent' ? 'bg-red-100 text-red-800' : 
+                            'bg-yellow-100 text-yellow-800'
+                          }`}>
+                            {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+            {recordsData && recordsData.length === 0 && (
+              <div className="text-center py-4 text-muted-foreground">No records found for this class.</div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </AppShell>
   );
 }
