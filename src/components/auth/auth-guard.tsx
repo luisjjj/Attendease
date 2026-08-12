@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth provider
+import { useAuth } from '@/providers/auth-provider';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 

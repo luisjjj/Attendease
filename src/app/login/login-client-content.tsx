@@ -1,12 +1,11 @@
-
 'use client';
 
 import { useState, type FormEvent, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '@/providers/custom-auth-provider';
+import { useAuth } from '@/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, Loader2, User, KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { AlertCircle, Loader2, Mail, KeyRound, LogIn, UserPlus } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Logo } from '@/components/common/logo';
@@ -24,7 +23,8 @@ export default function LoginClientContent() {
   const { toast } = useToast();
 
   const [name, setName] = useState('');
-  const [pin, setPin] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [currentTab, setCurrentTab] = useState("login");
@@ -40,12 +40,16 @@ export default function LoginClientContent() {
   }, [currentUser, authLoading, router, redirectPath]);
 
   const validateInputs = (): boolean => {
-    if (!name.trim()) {
+    if (currentTab === 'signup' && !name.trim()) {
       setError("Full Name is required.");
       return false;
     }
-    if (!/^\d{4}$/.test(pin)) {
-      setError("PIN must be exactly 4 digits.");
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("A valid email address is required.");
+      return false;
+    }
+    if (!password || password.length < 6) {
+      setError("Password must be at least 6 characters.");
       return false;
     }
     setError(null);
@@ -57,13 +61,12 @@ export default function LoginClientContent() {
     if (!validateInputs()) return;
     setIsLoading(true);
 
-    const success = await login(name, pin);
+    const success = await login(email, password);
     if (success) {
       toast({ title: "Login Successful", description: "Welcome back!" });
-      // Redirect is handled by useEffect
     } else {
-      setError("Invalid name or PIN. Please try again.");
-      toast({ title: "Login Failed", description: "Invalid name or PIN.", variant: "destructive" });
+      setError("Invalid email or password. Please try again.");
+      toast({ title: "Login Failed", description: "Invalid email or password.", variant: "destructive" });
     }
     setIsLoading(false);
   };
@@ -73,12 +76,10 @@ export default function LoginClientContent() {
     if (!validateInputs()) return;
     setIsLoading(true);
 
-    const success = await signup(name, pin, roleParam);
+    const success = await signup(name, email, password, roleParam);
     if (success) {
       toast({ title: "Signup Successful", description: `Welcome, ${name}! Your account has been created.` });
-      // Redirect is handled by useEffect
     } else {
-      // Signup function already shows toast for "user exists"
       setError("Signup failed. User might already exist or an error occurred.");
     }
     setIsLoading(false);
@@ -87,7 +88,8 @@ export default function LoginClientContent() {
   const onTabChange = (value: string) => {
     setCurrentTab(value);
     setName('');
-    setPin('');
+    setEmail('');
+    setPassword('');
     setError(null);
   }
 
@@ -132,30 +134,27 @@ export default function LoginClientContent() {
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4 pt-4">
                 <div>
-                  <Label htmlFor="loginName" className="flex items-center"><User className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
+                  <Label htmlFor="loginEmail" className="flex items-center"><Mail className="mr-2 h-4 w-4 text-primary/80" />Email</Label>
                   <Input
-                    id="loginName"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Enter your full name"
+                    id="loginEmail"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email"
                     required
                     disabled={isLoading}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="loginPin" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />4-Digit PIN</Label>
+                  <Label htmlFor="loginPassword" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Password</Label>
                   <Input
-                    id="loginPin"
+                    id="loginPassword"
                     type="password"
-                    maxLength={4}
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                    placeholder="Enter your 4-digit PIN"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
                     required
                     disabled={isLoading}
-                    inputMode="numeric"
-                    pattern="\d{4}"
                   />
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
@@ -166,8 +165,8 @@ export default function LoginClientContent() {
             </TabsContent>
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4 pt-4">
-                 <div>
-                  <Label htmlFor="signupName" className="flex items-center"><User className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
+                <div>
+                  <Label htmlFor="signupName" className="flex items-center"><Mail className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
                   <Input
                     id="signupName"
                     type="text"
@@ -179,18 +178,27 @@ export default function LoginClientContent() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="signupPin" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Set 4-Digit PIN</Label>
+                  <Label htmlFor="signupEmail" className="flex items-center"><Mail className="mr-2 h-4 w-4 text-primary/80" />Email</Label>
                   <Input
-                    id="signupPin"
-                    type="password"
-                    maxLength={4}
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                    placeholder="Create a 4-digit PIN"
+                    id="signupEmail"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email"
                     required
                     disabled={isLoading}
-                    inputMode="numeric"
-                    pattern="\d{4}"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="signupPassword" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Password</Label>
+                  <Input
+                    id="signupPassword"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Create a password (min 6 characters)"
+                    required
+                    disabled={isLoading}
                   />
                 </div>
                  <p className="text-xs text-muted-foreground">Signing up as: <span className="font-semibold">{roleParam}</span>. </p>

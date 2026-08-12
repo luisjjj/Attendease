@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { AttendanceRecord, Student, Class } from '@/types';
 import {
   Table,
   TableBody,
@@ -15,38 +14,41 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from '@/components/ui/button';
-import { CheckCircle, XCircle, Clock, Hourglass, Filter, ListChecks, AlertTriangle } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Hourglass, ListChecks, Loader2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { format as formatDateFns } from 'date-fns'; // Correct import
+import { format as formatDateFns } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { createClient } from '@/lib/supabase';
 
+interface StudentRow {
+  id: string;
+  name: string;
+  email: string;
+  student_id: string;
+}
 
-// Mock data - replace with API calls
-const mockStudents: Student[] = [
-  { id: 's001', name: 'Awar Beston', email: 'awar@gmail.com', studentIdNumber: 'S1001' },
-  { id: 's002', name: 'Bob Reynolds', email: 'bob669@gmail.com', studentIdNumber: 'S1002' },
-  { id: 's003', name: 'Atetan Gabriel', email: 'atetan123@gmail.com', studentIdNumber: 'S1003' },
-];
+interface ClassRow {
+  id: string;
+  name: string;
+  teacher_name: string;
+  location: string;
+}
 
-const mockClasses: Class[] = [
-  { id: 'math101', name: 'Mathematics 101', instructor: 'Dr. Carter', room: 'A301', schedule: [] },
-  { id: 'phy202', name: 'Physics for Engineers', instructor: 'Prof. Davis', room: 'Lab 2B', schedule: [] },
-];
+interface AttendanceRow {
+  id: string;
+  student_id: string;
+  class_id: string;
+  date: string;
+  status: 'present' | 'absent' | 'late' | 'pending';
+  marked_by_student: boolean;
+  notes: string | null;
+}
 
-const mockAttendanceRecords: AttendanceRecord[] = [
-  { id: 'att001', studentId: 's001', classId: 'math101', date: '2024-05-20', status: 'present', markedByStudent: true },
-  { id: 'att002', studentId: 's002', classId: 'math101', date: '2024-05-20', status: 'absent', notes: 'Reported sick' },
-  { id: 'att003', studentId: 's003', classId: 'math101', date: '2024-05-20', status: 'present' },
-  { id: 'att004', studentId: 's001', classId: 'phy202', date: '2024-05-21', status: 'late', markedByStudent: true, notes: 'Traffic delay' },
-  { id: 'att005', studentId: 's002', classId: 'phy202', date: '2024-05-21', status: 'present' },
-  { id: 'att006', studentId: 's003', classId: 'phy202', date: '2024-05-21', status: 'pending' }, // Example of pending
-];
-
-const getStatusBadge = (status: AttendanceRecord['status']) => {
+const getStatusBadge = (status: AttendanceRow['status']) => {
   switch (status) {
     case 'present': return <Badge variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90"><CheckCircle className="mr-1 h-3 w-3" />Present</Badge>;
     case 'absent': return <Badge variant="destructive"><XCircle className="mr-1 h-3 w-3" />Absent</Badge>;
@@ -57,31 +59,55 @@ const getStatusBadge = (status: AttendanceRecord['status']) => {
 };
 
 export default function AdminRecordsPage() {
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [filteredRecords, setFilteredRecords] = useState<AttendanceRecord[]>([]);
-  const [studentsMap, setStudentsMap] = useState<Record<string, Student>>({});
-  const [classesMap, setClassesMap] = useState<Record<string, Class>>({});
-  
-  // Filters
+  const [records, setRecords] = useState<AttendanceRow[]>([]);
+  const [filteredRecords, setFilteredRecords] = useState<AttendanceRow[]>([]);
+  const [studentsMap, setStudentsMap] = useState<Record<string, StudentRow>>({});
+  const [classesMap, setClassesMap] = useState<Record<string, ClassRow>>({});
+  const [studentsList, setStudentsList] = useState<StudentRow[]>([]);
+  const [classesList, setClassesList] = useState<ClassRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedStudent, setSelectedStudent] = useState<string>('all');
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
-  const [selectedStatus, setSelectedStatus] = useState<AttendanceRecord['status'] | 'all'>('all');
+  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+
+  const supabase = createClient();
 
   useEffect(() => {
-    // Fetch data
-    setRecords(mockAttendanceRecords);
-    setStudentsMap(mockStudents.reduce((acc, s) => ({ ...acc, [s.id]: s }), {}));
-    setClassesMap(mockClasses.reduce((acc, c) => ({ ...acc, [c.id]: c }), {}));
+    fetchData();
   }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    const [recordsRes, studentsRes, classesRes] = await Promise.all([
+      supabase.from('attendance_records').select('*'),
+      supabase.from('students').select('*'),
+      supabase.from('classes').select('*'),
+    ]);
+
+    if (recordsRes.data) setRecords(recordsRes.data as AttendanceRow[]);
+    if (studentsRes.data) {
+      const list = studentsRes.data as StudentRow[];
+      setStudentsList(list);
+      setStudentsMap(list.reduce((acc, s) => ({ ...acc, [s.id]: s }), {}));
+    }
+    if (classesRes.data) {
+      const list = classesRes.data as ClassRow[];
+      setClassesList(list);
+      setClassesMap(list.reduce((acc, c) => ({ ...acc, [c.id]: c }), {}));
+    }
+
+    setLoading(false);
+  };
 
   useEffect(() => {
     let tempRecords = [...records];
     if (selectedClass !== 'all') {
-      tempRecords = tempRecords.filter(r => r.classId === selectedClass);
+      tempRecords = tempRecords.filter(r => r.class_id === selectedClass);
     }
     if (selectedStudent !== 'all') {
-      tempRecords = tempRecords.filter(r => r.studentId === selectedStudent);
+      tempRecords = tempRecords.filter(r => r.student_id === selectedStudent);
     }
     if (selectedDate) {
       tempRecords = tempRecords.filter(r => r.date === formatDateFns(selectedDate, 'yyyy-MM-dd'));
@@ -103,6 +129,16 @@ export default function AdminRecordsPage() {
     return formatDateFns(new Date(dateString), 'MMM dd, yyyy');
   };
 
+  if (loading) {
+    return (
+      <AppShell pageTitle="Attendance Records">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell pageTitle="Attendance Records">
       <Card>
@@ -114,14 +150,14 @@ export default function AdminRecordsPage() {
               <SelectTrigger><SelectValue placeholder="Filter by Class" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Classes</SelectItem>
-                {mockClasses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                {classesList.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={selectedStudent} onValueChange={setSelectedStudent}>
               <SelectTrigger><SelectValue placeholder="Filter by Student" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Students</SelectItem>
-                {mockStudents.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                {studentsList.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
               </SelectContent>
             </Select>
             <Popover>
@@ -145,7 +181,7 @@ export default function AdminRecordsPage() {
                 />
               </PopoverContent>
             </Popover>
-            <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value as AttendanceRecord['status'] | 'all')}>
+            <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value)}>
               <SelectTrigger><SelectValue placeholder="Filter by Status" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
@@ -174,8 +210,8 @@ export default function AdminRecordsPage() {
               <TableBody>
                 {filteredRecords.map((record) => (
                   <TableRow key={record.id}>
-                    <TableCell className="font-medium">{studentsMap[record.studentId]?.name || 'N/A'}</TableCell>
-                    <TableCell className="hidden md:table-cell">{classesMap[record.classId]?.name || 'N/A'}</TableCell>
+                    <TableCell className="font-medium">{studentsMap[record.student_id]?.name || 'N/A'}</TableCell>
+                    <TableCell className="hidden md:table-cell">{classesMap[record.class_id]?.name || 'N/A'}</TableCell>
                     <TableCell>{formatDateDisplay(record.date)}</TableCell>
                     <TableCell>{getStatusBadge(record.status)}</TableCell>
                     <TableCell className="hidden sm:table-cell text-xs">{record.notes || '-'}</TableCell>

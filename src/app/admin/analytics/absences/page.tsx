@@ -2,73 +2,116 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { AbsenceNotification, Student, Class } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { AlertTriangle, TrendingUp, TrendingDown, UserX, CalendarX2, PieChart as PieIcon } from 'lucide-react';
+import { AlertTriangle, UserX, CalendarX2, PieChart as PieIcon, Loader2 } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
-// Mock data - replace with API calls
-const mockAbsenceData: AbsenceNotification[] = [
-  { id: 'abs1', studentId: 's001', classId: 'math101', className: 'Mathematics 101', date: '2024-05-10', acknowledged: false, absenceType: 'Full Day', reason: 'Sick' },
-  { id: 'abs2', studentId: 's002', classId: 'phy202', className: 'Physics for Engineers', date: '2024-05-12', acknowledged: true, absenceType: 'Partial Day - Late' },
-  { id: 'abs3', studentId: 's001', classId: 'math101', className: 'Mathematics 101', date: '2024-05-17', acknowledged: false, absenceType: 'Full Day', reason: 'Appointment' },
-  { id: 'abs4', studentId: 's003', classId: 'cs305', className: 'Data Structures', date: '2024-05-15', acknowledged: true, absenceType: 'Full Day' },
-  { id: 'abs5', studentId: 's002', classId: 'math101', className: 'Mathematics 101', date: '2024-05-10', acknowledged: false, absenceType: 'Full Day', reason: 'Sick' },
-  { id: 'abs6', studentId: 's001', classId: 'phy202', className: 'Physics for Engineers', date: '2024-05-19', acknowledged: false, absenceType: 'Partial Day - Left Early' },
-];
-
-const mockStudents: Student[] = [
-  { id: 's001', name: 'Alice Wonderland', email: '', studentIdNumber: '' },
-  { id: 's002', name: 'Bob The Builder', email: '', studentIdNumber: '' },
-  { id: 's003', name: 'Charlie Brown', email: '', studentIdNumber: '' },
-];
-
-const mockClasses: Class[] = [
-  { id: 'math101', name: 'Mathematics 101', instructor: '', room:'', schedule:[] },
-  { id: 'phy202', name: 'Physics for Engineers', instructor: '', room:'', schedule:[] },
-  { id: 'cs305', name: 'Data Structures', instructor: '', room:'', schedule:[] },
-];
+import { createClient } from '@/lib/supabase';
 
 const COLORS_PIE = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
 
+interface AbsenceRow {
+  id: string;
+  student_id: string;
+  class_id: string;
+  date: string;
+  reason: string | null;
+  acknowledged: boolean;
+  absence_type: string;
+}
+
+interface StudentRow {
+  id: string;
+  name: string;
+}
+
+interface ClassRow {
+  id: string;
+  name: string;
+}
+
 export default function AbsenceAnalyticsPage() {
-  const [absences, setAbsences] = useState<AbsenceNotification[]>([]);
-  const [timeframe, setTimeframe] = useState<'week' | 'month' | 'semester'>('month'); // Example filter
+  const [absences, setAbsences] = useState<AbsenceRow[]>([]);
+  const [studentsMap, setStudentsMap] = useState<Record<string, StudentRow>>({});
+  const [classesMap, setClassesMap] = useState<Record<string, ClassRow>>({});
+  const [timeframe, setTimeframe] = useState<'week' | 'month' | 'semester'>('month');
+  const [loading, setLoading] = useState(true);
+  const supabase = createClient();
 
   useEffect(() => {
-    // Fetch and process absence data based on timeframe
-    // For now, using all mock data
-    setAbsences(mockAbsenceData);
+    fetchData();
   }, [timeframe]);
 
-  const totalAbsences = absences.length;
-  
-  const absencesByClass = mockClasses.map(cls => {
-    const classAbsences = absences.filter(a => a.classId === cls.id).length;
-    return { name: cls.name, absences: classAbsences };
-  }).filter(c => c.absences > 0).sort((a,b) => b.absences - a.absences);
+  const fetchData = async () => {
+    setLoading(true);
 
-  const absencesByStudent = mockStudents.map(std => {
-    const studentAbsences = absences.filter(a => a.studentId === std.id).length;
-    return { name: std.name, absences: studentAbsences };
-  }).filter(s => s.absences > 0).sort((a,b) => b.absences - a.absences);
-  
+    const now = new Date();
+    let dateFilter: string | null = null;
+    if (timeframe === 'week') {
+      const weekAgo = new Date(now);
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      dateFilter = weekAgo.toISOString().split('T')[0];
+    } else if (timeframe === 'month') {
+      const monthAgo = new Date(now);
+      monthAgo.setMonth(monthAgo.getMonth() - 1);
+      dateFilter = monthAgo.toISOString().split('T')[0];
+    }
+
+    let query = supabase.from('absence_notifications').select('*');
+    if (dateFilter) {
+      query = query.gte('date', dateFilter);
+    }
+
+    const [absencesRes, studentsRes, classesRes] = await Promise.all([
+      query,
+      supabase.from('students').select('id, name'),
+      supabase.from('classes').select('id, name'),
+    ]);
+
+    if (absencesRes.data) setAbsences(absencesRes.data as AbsenceRow[]);
+    if (studentsRes.data) setStudentsMap(studentsRes.data.reduce((acc, s) => ({ ...acc, [s.id]: s }), {}));
+    if (classesRes.data) setClassesMap(classesRes.data.reduce((acc, c) => ({ ...acc, [c.id]: c }), {}));
+
+    setLoading(false);
+  };
+
+  const totalAbsences = absences.length;
+
+  const absencesByClass = Object.values(classesMap).map(cls => {
+    const count = absences.filter(a => a.class_id === cls.id).length;
+    return { name: cls.name, absences: count };
+  }).filter(c => c.absences > 0).sort((a, b) => b.absences - a.absences);
+
+  const absencesByStudent = Object.values(studentsMap).map(std => {
+    const count = absences.filter(a => a.student_id === std.id).length;
+    return { name: std.name, absences: count };
+  }).filter(s => s.absences > 0).sort((a, b) => b.absences - a.absences);
+
   const absenceByType = absences.reduce((acc, curr) => {
-    acc[curr.absenceType] = (acc[curr.absenceType] || 0) + 1;
+    acc[curr.absence_type] = (acc[curr.absence_type] || 0) + 1;
     return acc;
-  }, {} as Record<AbsenceNotification['absenceType'], number>);
+  }, {} as Record<string, number>);
 
   const absenceTypeChartData = Object.entries(absenceByType).map(([name, value]) => ({ name, value }));
 
   const chartConfigAbsences = {
-    absences: { label: "Absences", color: "hsl(var(--destructive))" }, 
+    absences: { label: "Absences", color: "hsl(var(--destructive))" },
   };
 
-  const mostAbsencesStudent = absencesByStudent.length > 0 ? absencesByStudent[0] : {name: 'N/A', absences: 0};
-  const classWithMostAbsences = absencesByClass.length > 0 ? absencesByClass[0] : {name: 'N/A', absences: 0};
+  const mostAbsencesStudent = absencesByStudent.length > 0 ? absencesByStudent[0] : { name: 'N/A', absences: 0 };
+  const classWithMostAbsences = absencesByClass.length > 0 ? absencesByClass[0] : { name: 'N/A', absences: 0 };
+
+  if (loading) {
+    return (
+      <AppShell pageTitle="Absence Analytics">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell pageTitle="Absence Analytics">
@@ -80,7 +123,7 @@ export default function AbsenceAnalyticsPage() {
           <SelectContent>
             <SelectItem value="week">Last 7 Days</SelectItem>
             <SelectItem value="month">Last 30 Days</SelectItem>
-            <SelectItem value="semester">Current Semester</SelectItem>
+            <SelectItem value="semester">All Time</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -127,7 +170,7 @@ export default function AbsenceAnalyticsPage() {
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                        <Pie data={absenceTypeChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={40} 
+                        <Pie data={absenceTypeChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={40}
                             labelLine={false}
                             label={({ percent, name }) => `${name.substring(0,3)}: ${(percent * 100).toFixed(0)}%`}
                             className="text-xs"
@@ -174,7 +217,7 @@ export default function AbsenceAnalyticsPage() {
           <CardContent className="pt-6">
              <ChartContainer config={chartConfigAbsences} className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={absencesByStudent.slice(0,10)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}> {/* Show top 10 */}
+                <BarChart data={absencesByStudent.slice(0,10)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis type="number" />
                   <YAxis dataKey="name" type="category" width={120} tickFormatter={(value) => value.substring(0,15) + (value.length > 15 ? '...' : '')} />
@@ -199,4 +242,3 @@ export default function AbsenceAnalyticsPage() {
     </AppShell>
   );
 }
-

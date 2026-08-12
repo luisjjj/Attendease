@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { Class, ClassScheduleEntry } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -25,24 +24,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Edit, Trash2, BookOpen, AlertTriangle } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, BookOpen, Loader2 } from 'lucide-react';
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useToast } from '@/hooks/use-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { createClient } from '@/lib/supabase';
 
-const CLASSES_STORAGE_KEY = 'attendeaseClasses';
-
-// Initial mock data if localStorage is empty
-const initialMockClassesData: Class[] = [
-  { id: 'math101', name: 'Mathematics 101', instructor: 'Dr. Emily Carter', room: 'A301', schedule: [{ dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:30' }, { dayOfWeek: 'Wednesday', startTime: '09:00', endTime: '10:30' }], totalStudents: 30 },
-  { id: 'phy202', name: 'Physics for Engineers', instructor: 'Prof. Robert Davis', room: 'Lab 2B', schedule: [{ dayOfWeek: 'Tuesday', startTime: '13:00', endTime: '14:30' }, { dayOfWeek: 'Thursday', startTime: '13:00', endTime: '14:30' }], totalStudents: 25 },
-  { id: 'cs305', name: 'Data Structures', instructor: 'Dr. Sarah Lee', room: 'CS105', schedule: [{ dayOfWeek: 'Friday', startTime: '11:00', endTime: '12:30' }], totalStudents: 40 },
-];
-
-const daysOfWeek: ClassScheduleEntry['dayOfWeek'][] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 const scheduleEntrySchema = z.object({
   dayOfWeek: z.enum(daysOfWeek),
@@ -60,11 +51,23 @@ const classFormSchema = z.object({
 
 type ClassFormData = z.infer<typeof classFormSchema>;
 
+interface ClassRow {
+  id: string;
+  name: string;
+  teacher_name: string;
+  location: string;
+  day_of_week: string;
+  time: string;
+}
+
 export default function AdminClassesPage() {
-  const [classes, setClasses] = useState<Class[]>([]);
+  const [classes, setClasses] = useState<ClassRow[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingClass, setEditingClass] = useState<Class | null>(null);
+  const [editingClass, setEditingClass] = useState<ClassRow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+  const supabase = createClient();
 
   const form = useForm<ClassFormData>({
     resolver: zodResolver(classFormSchema),
@@ -82,26 +85,28 @@ export default function AdminClassesPage() {
   });
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storedClasses = localStorage.getItem(CLASSES_STORAGE_KEY);
-      if (storedClasses) {
-        setClasses(JSON.parse(storedClasses));
-      } else {
-        // Seed with mock data if localStorage is empty
-        setClasses(initialMockClassesData);
-        localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(initialMockClassesData));
-      }
-    }
+    fetchClasses();
   }, []);
-  
+
+  const fetchClasses = async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from('classes').select('*');
+    if (error) {
+      toast({ title: "Error", description: "Failed to load classes.", variant: 'destructive' });
+    } else {
+      setClasses(data || []);
+    }
+    setLoading(false);
+  };
+
   useEffect(() => {
     if (editingClass) {
       form.reset({
         id: editingClass.id,
         name: editingClass.name,
-        instructor: editingClass.instructor,
-        room: editingClass.room,
-        schedule: editingClass.schedule.map(s => ({ dayOfWeek: s.dayOfWeek, startTime: s.startTime, endTime: s.endTime})),
+        instructor: editingClass.teacher_name,
+        room: editingClass.location,
+        schedule: [{ dayOfWeek: editingClass.day_of_week as ClassFormData['schedule'][number]['dayOfWeek'], startTime: editingClass.time.split('-')[0] || '09:00', endTime: editingClass.time.split('-')[1] || '10:00' }],
       });
     } else {
       form.reset({
@@ -111,41 +116,77 @@ export default function AdminClassesPage() {
         schedule: [{ dayOfWeek: 'Monday', startTime: '09:00', endTime: '10:00' }],
       });
     }
-  }, [editingClass, form, isDialogOpen]);
+  }, [editingClass, isDialogOpen, form]);
 
+  const onSubmit = async (data: ClassFormData) => {
+    setSaving(true);
+    const scheduleStr = data.schedule.map(s => `${s.startTime}-${s.endTime}`).join(', ');
 
-  const onSubmit = (data: ClassFormData) => {
-    let updatedClasses: Class[];
     if (editingClass) {
-      updatedClasses = classes.map(c => c.id === editingClass.id ? { ...c, ...data, id: editingClass.id } : c);
-      toast({ title: "Class Updated", description: `${data.name} has been successfully updated.` });
+      const { error } = await supabase
+        .from('classes')
+        .update({
+          name: data.name,
+          teacher_name: data.instructor,
+          location: data.room,
+          day_of_week: data.schedule[0].dayOfWeek,
+          time: scheduleStr,
+        })
+        .eq('id', editingClass.id);
+
+      if (error) {
+        toast({ title: "Error", description: "Failed to update class.", variant: 'destructive' });
+      } else {
+        toast({ title: "Class Updated", description: `${data.name} has been successfully updated.` });
+        await fetchClasses();
+      }
     } else {
-      const newClass: Class = { ...data, id: `class-${Date.now()}`, totalStudents: 0 }; // New classes start with 0 students
-      updatedClasses = [...classes, newClass];
-      toast({ title: "Class Added", description: `${data.name} has been successfully added.` });
+      const { error } = await supabase.from('classes').insert({
+        name: data.name,
+        teacher_name: data.instructor,
+        location: data.room,
+        day_of_week: data.schedule[0].dayOfWeek,
+        time: scheduleStr,
+      });
+
+      if (error) {
+        toast({ title: "Error", description: "Failed to add class.", variant: 'destructive' });
+      } else {
+        toast({ title: "Class Added", description: `${data.name} has been successfully added.` });
+        await fetchClasses();
+      }
     }
-    setClasses(updatedClasses);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(updatedClasses));
-    }
+
+    setSaving(false);
     setEditingClass(null);
     setIsDialogOpen(false);
     form.reset();
   };
 
-  const handleEdit = (classItem: Class) => {
+  const handleEdit = (classItem: ClassRow) => {
     setEditingClass(classItem);
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (classId: string) => {
-    const updatedClasses = classes.filter(c => c.id !== classId);
-    setClasses(updatedClasses);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(updatedClasses));
+  const handleDelete = async (classId: string) => {
+    const { error } = await supabase.from('classes').delete().eq('id', classId);
+    if (error) {
+      toast({ title: "Error", description: "Failed to delete class.", variant: 'destructive' });
+    } else {
+      toast({ title: "Class Deleted", description: "The class has been successfully deleted.", variant: 'destructive' });
+      await fetchClasses();
     }
-    toast({ title: "Class Deleted", description: "The class has been successfully deleted.", variant: 'destructive' });
   };
+
+  if (loading) {
+    return (
+      <AppShell pageTitle="Manage Classes">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell pageTitle="Manage Classes">
@@ -212,10 +253,10 @@ export default function AdminClassesPage() {
                     {form.formState.errors.schedule?.[index]?.endTime && <p className="text-sm text-destructive mt-1">{form.formState.errors.schedule?.[index]?.endTime?.message}</p>}
                   </div>
                   <div className="col-span-4 sm:col-span-1 flex justify-end">
-                    <Button 
-                      type="button" 
-                      variant="destructive" 
-                      size="sm" 
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
                       onClick={() => fields.length > 1 && remove(index)}
                       className="hover:bg-destructive/80 transition-colors"
                     >
@@ -233,7 +274,10 @@ export default function AdminClassesPage() {
               <DialogClose asChild>
                 <Button type="button" variant="outline" onClick={() => { setEditingClass(null); form.reset(); }} className="hover:bg-accent hover:text-accent-foreground transition-colors">Cancel</Button>
               </DialogClose>
-              <Button type="submit" className="hover:bg-primary/90 transition-colors">{editingClass ? 'Save Changes' : 'Add Class'}</Button>
+              <Button type="submit" disabled={saving} className="hover:bg-primary/90 transition-colors">
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {editingClass ? 'Save Changes' : 'Add Class'}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -260,10 +304,10 @@ export default function AdminClassesPage() {
                 {classes.map((classItem) => (
                   <TableRow key={classItem.id} className="hover:bg-muted/50 transition-colors">
                     <TableCell className="font-medium">{classItem.name}</TableCell>
-                    <TableCell className="hidden md:table-cell">{classItem.instructor}</TableCell>
-                    <TableCell className="hidden sm:table-cell">{classItem.room}</TableCell>
+                    <TableCell className="hidden md:table-cell">{classItem.teacher_name}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{classItem.location}</TableCell>
                     <TableCell className="hidden lg:table-cell text-xs">
-                      {classItem.schedule.map(s => `${s.dayOfWeek.substring(0,3)} ${s.startTime}-${s.endTime}`).join(', ')}
+                      {classItem.day_of_week} {classItem.time}
                     </TableCell>
                     <TableCell className="text-right space-x-2">
                       <Button variant="ghost" size="icon" onClick={() => handleEdit(classItem)} className="hover:bg-accent transition-colors">
@@ -282,7 +326,7 @@ export default function AdminClassesPage() {
       ) : (
         <Card className="hover:shadow-xl transition-shadow duration-300 ease-in-out">
             <CardHeader className="items-center text-center">
-              <BookOpen className="h-16 w-16 text-primary/70 mx-auto mb-4" /> 
+              <BookOpen className="h-16 w-16 text-primary/70 mx-auto mb-4" />
               <CardTitle>No Classes Found</CardTitle>
               <CardDescription>There are no classes configured in the system yet. <br/> Click the "Add New Class" button to get started.</CardDescription>
             </CardHeader>
@@ -291,4 +335,3 @@ export default function AdminClassesPage() {
     </AppShell>
   );
 }
-

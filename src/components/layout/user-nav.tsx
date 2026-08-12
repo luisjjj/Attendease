@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/providers/custom-auth-provider'; // Changed to custom auth
+import { useAuth } from '@/providers/auth-provider';
 import {
   Avatar,
   AvatarFallback,

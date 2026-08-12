@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import type { Student } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -24,24 +23,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PlusCircle, Edit, Trash2, UsersRound, Eye, Search } from 'lucide-react';
+import { PlusCircle, Edit, Trash2, UsersRound, Eye, Search, Loader2 } from 'lucide-react';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useToast } from '@/hooks/use-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import Link from 'next/link';
-
-const STUDENTS_STORAGE_KEY = 'attendeaseStudents';
-
-// Initial mock data if localStorage is empty
-const initialMockStudentsData: Student[] = [
-  { id: 's001', name: 'Alice Wonderland', email: 'alice@example.com', studentIdNumber: 'S1001' },
-  { id: 's002', name: 'Bob The Builder', email: 'bob@example.com', studentIdNumber: 'S1002' },
-  { id: 's003', name: 'Charlie Brown', email: 'charlie@example.com', studentIdNumber: 'S1003' },
-  { id: 's004', name: 'Diana Prince', email: 'diana@example.com', studentIdNumber: 'S1004' },
-];
+import { createClient } from '@/lib/supabase';
 
 const studentFormSchema = z.object({
   id: z.string().optional(),
@@ -52,13 +41,25 @@ const studentFormSchema = z.object({
 
 type StudentFormData = z.infer<typeof studentFormSchema>;
 
+interface StudentRow {
+  id: string;
+  user_id: string;
+  name: string;
+  email: string;
+  student_id: string;
+  role: string;
+}
+
 export default function AdminStudentsPage() {
-  const [students, setStudents] = useState<Student[]>([]);
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
+  const [students, setStudents] = useState<StudentRow[]>([]);
+  const [filteredStudents, setFilteredStudents] = useState<StudentRow[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editingStudent, setEditingStudent] = useState<StudentRow | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+  const supabase = createClient();
 
   const form = useForm<StudentFormData>({
     resolver: zodResolver(studentFormSchema),
@@ -70,69 +71,108 @@ export default function AdminStudentsPage() {
   });
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storedStudents = localStorage.getItem(STUDENTS_STORAGE_KEY);
-      if (storedStudents) {
-        setStudents(JSON.parse(storedStudents));
-      } else {
-        setStudents(initialMockStudentsData);
-        localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(initialMockStudentsData));
-      }
-    }
+    fetchStudents();
   }, []);
+
+  const fetchStudents = async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from('students').select('*');
+    if (error) {
+      toast({ title: "Error", description: "Failed to load students.", variant: 'destructive' });
+    } else {
+      setStudents(data || []);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
     const results = students.filter(student =>
       student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      student.studentIdNumber.toLowerCase().includes(searchTerm.toLowerCase())
+      student.student_id.toLowerCase().includes(searchTerm.toLowerCase())
     );
     setFilteredStudents(results);
   }, [searchTerm, students]);
-  
+
   useEffect(() => {
     if (isDialogOpen) {
       if (editingStudent) {
-        form.reset(editingStudent);
+        form.reset({
+          name: editingStudent.name,
+          email: editingStudent.email,
+          studentIdNumber: editingStudent.student_id,
+        });
       } else {
         form.reset({ name: '', email: '', studentIdNumber: '' });
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingStudent, isDialogOpen]); // form.reset removed from dependencies to prevent potential loops
+  }, [editingStudent, isDialogOpen, form]);
 
-  const onSubmit = (data: StudentFormData) => {
-    let updatedStudents: Student[];
+  const onSubmit = async (data: StudentFormData) => {
+    setSaving(true);
+
     if (editingStudent) {
-      updatedStudents = students.map(s => s.id === editingStudent.id ? { ...s, ...data, id: editingStudent.id } : s);
-      toast({ title: "Student Updated", description: `${data.name} has been successfully updated.` });
+      const { error } = await supabase
+        .from('students')
+        .update({
+          name: data.name,
+          email: data.email,
+          student_id: data.studentIdNumber,
+        })
+        .eq('id', editingStudent.id);
+
+      if (error) {
+        toast({ title: "Error", description: "Failed to update student.", variant: 'destructive' });
+      } else {
+        toast({ title: "Student Updated", description: `${data.name} has been successfully updated.` });
+        await fetchStudents();
+      }
     } else {
-      const newStudent = { ...data, id: `student-${Date.now()}` };
-      updatedStudents = [...students, newStudent];
-      toast({ title: "Student Added", description: `${data.name} has been successfully added.` });
+      const { error } = await supabase.from('students').insert({
+        name: data.name,
+        email: data.email,
+        student_id: data.studentIdNumber,
+        role: 'student',
+      });
+
+      if (error) {
+        toast({ title: "Error", description: "Failed to add student.", variant: 'destructive' });
+      } else {
+        toast({ title: "Student Added", description: `${data.name} has been successfully added.` });
+        await fetchStudents();
+      }
     }
-    setStudents(updatedStudents);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(updatedStudents));
-    }
+
+    setSaving(false);
     setEditingStudent(null);
     setIsDialogOpen(false);
-    // Form reset is now handled by the useEffect for isDialogOpen/editingStudent
+    form.reset();
   };
 
-  const handleEdit = (student: Student) => {
+  const handleEdit = (student: StudentRow) => {
     setEditingStudent(student);
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (studentId: string) => {
-    const updatedStudents = students.filter(s => s.id !== studentId);
-    setStudents(updatedStudents);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(updatedStudents));
+  const handleDelete = async (studentId: string) => {
+    const { error } = await supabase.from('students').delete().eq('id', studentId);
+    if (error) {
+      toast({ title: "Error", description: "Failed to delete student.", variant: 'destructive' });
+    } else {
+      toast({ title: "Student Deleted", description: "The student has been successfully deleted.", variant: 'destructive' });
+      await fetchStudents();
     }
-    toast({ title: "Student Deleted", description: "The student has been successfully deleted.", variant: 'destructive' });
   };
+
+  if (loading) {
+    return (
+      <AppShell pageTitle="Manage Students">
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell pageTitle="Manage Students">
@@ -169,7 +209,10 @@ export default function AdminStudentsPage() {
                <DialogClose asChild>
                 <Button type="button" variant="outline" onClick={() => { setEditingStudent(null); form.reset({ name: '', email: '', studentIdNumber: ''}); setIsDialogOpen(false); }} className="hover:bg-accent hover:text-accent-foreground transition-colors">Cancel</Button>
               </DialogClose>
-              <Button type="submit" className="hover:bg-primary/90 transition-colors">{editingStudent ? 'Save Changes' : 'Add Student'}</Button>
+              <Button type="submit" disabled={saving} className="hover:bg-primary/90 transition-colors">
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {editingStudent ? 'Save Changes' : 'Add Student'}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -178,7 +221,7 @@ export default function AdminStudentsPage() {
       <Card className="hover:shadow-xl transition-shadow duration-300 ease-in-out">
         <CardHeader className="border-b">
           <CardTitle>Student List</CardTitle>
-          <CardDescription>View, add, edit, or remove student records. Student data is persisted in Local Storage for this prototype.</CardDescription>
+          <CardDescription>View, add, edit, or remove student records.</CardDescription>
           <div className="relative mt-4">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -206,13 +249,10 @@ export default function AdminStudentsPage() {
                   <TableRow key={student.id} className="hover:bg-muted/50 transition-colors">
                     <TableCell className="font-medium">{student.name}</TableCell>
                     <TableCell className="hidden md:table-cell">{student.email}</TableCell>
-                    <TableCell className="hidden sm:table-cell">{student.studentIdNumber}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{student.student_id}</TableCell>
                     <TableCell className="text-right space-x-1 sm:space-x-2">
-                       <Button variant="outline" size="icon" asChild title="View Details (Placeholder)">
-                        {/* Link to a potential student detail page - not implemented in this prototype scope */}
-                        {/* <Link href={`/admin/students/${student.id}`}> */}
+                       <Button variant="outline" size="icon" title="View Details (Placeholder)">
                           <Eye className="h-4 w-4" />
-                        {/* </Link> */}
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => handleEdit(student)} title="Edit" className="hover:bg-accent transition-colors">
                         <Edit className="h-4 w-4" />
