@@ -15,7 +15,6 @@ import { useToast } from '@/hooks/use-toast';
 import type { UserRole } from '@/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-
 export default function LoginClientContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -93,10 +92,9 @@ export default function LoginClientContent() {
     setError(null);
   }
 
-
   if (authLoading || (!authLoading && currentUser && (redirectPath || (currentUser.role === 'admin' || currentUser.role === 'student')))) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
+      <div className="flex h-screen w-full items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
         <span className="sr-only">Loading...</span>
       </div>
@@ -104,17 +102,24 @@ export default function LoginClientContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-muted/30 p-4">
-      <div className="mb-8">
-        <Logo />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 p-4">
+      <div className="mb-8 flex flex-col items-center">
+        <div className="relative">
+          <Logo />
+          <div className="absolute -bottom-2 left-1/2 -translateX-1/2 w-12 h-3 bg-gradient-to-r from-pink-500 to-rose-500 rounded-full opacity-50 blur-sm" />
+        </div>
+        <div className="mt-6 flex items-center gap-2 text-slate-400 text-sm">
+          <CheckSquare className="h-4 w-4 text-slate-400" />
+          <span>AttendEase - Modern Attendance Tracker</span>
+        </div>
       </div>
-      <Card className="w-full max-w-md shadow-2xl">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">
+      <Card className="w-full max-w-md shadow-2xl border border-slate-200/60 dark:border-slate-700/50 bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl">
+        <CardHeader className="text-center space-y-2">
+          <CardTitle className="text-2xl font-bold text-slate-900 dark:text-slate-50">
             AttendEase Portal
           </CardTitle>
           <CardDescription>
-            {currentTab === 'signup' ? `Sign up for the ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal.` : `Sign in to the ${roleParam === 'admin' ? 'Admin' : 'Student'} Portal.`}
+            Sign in to manage attendance and stay on top of your class schedule.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -127,14 +132,17 @@ export default function LoginClientContent() {
           )}
 
           <Tabs value={currentTab} onValueChange={onTabChange} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-2 gap-2">
               <TabsTrigger value="login">Log In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4 pt-4">
                 <div>
-                  <Label htmlFor="loginEmail" className="flex items-center"><Mail className="mr-2 h-4 w-4 text-primary/80" />Email</Label>
+                  <Label htmlFor="loginEmail" className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300">
+                    <Mail className="mr-2 h-4 w-4 text-slate-400" />
+                    Email
+                  </Label>
                   <Input
                     id="loginEmail"
                     type="email"
@@ -143,10 +151,14 @@ export default function LoginClientContent() {
                     placeholder="Enter your email"
                     required
                     disabled={isLoading}
+                    className="modern-input"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="loginPassword" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Password</Label>
+                  <Label htmlFor="loginPassword" className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300">
+                    <KeyRound className="mr-2 h-4 w-4 text-slate-400" />
+                    Password
+                  </Label>
                   <Input
                     id="loginPassword"
                     type="password"
@@ -155,9 +167,10 @@ export default function LoginClientContent() {
                     placeholder="Enter your password"
                     required
                     disabled={isLoading}
+                    className="modern-input"
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" className="w-full h-11 rounded-xl btn-gradient">
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                   {isLoading ? 'Logging In...' : 'Log In'}
                 </Button>
@@ -166,7 +179,10 @@ export default function LoginClientContent() {
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4 pt-4">
                 <div>
-                  <Label htmlFor="signupName" className="flex items-center"><Mail className="mr-2 h-4 w-4 text-primary/80" />Full Name</Label>
+                  <Label htmlFor="signupName" className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300">
+                    <UserPlus className="mr-2 h-4 w-4 text-slate-400" />
+                    Full Name
+                  </Label>
                   <Input
                     id="signupName"
                     type="text"
@@ -175,10 +191,14 @@ export default function LoginClientContent() {
                     placeholder="Choose a full name"
                     required
                     disabled={isLoading}
+                    className="modern-input"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="signupEmail" className="flex items-center"><Mail className="mr-2 h-4 w-4 text-primary/80" />Email</Label>
+                  <Label htmlFor="signupEmail" className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300">
+                    <Mail className="mr-2 h-4 w-4 text-slate-400" />
+                    Email
+                  </Label>
                   <Input
                     id="signupEmail"
                     type="email"
@@ -187,10 +207,14 @@ export default function LoginClientContent() {
                     placeholder="Enter your email"
                     required
                     disabled={isLoading}
+                    className="modern-input"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="signupPassword" className="flex items-center"><KeyRound className="mr-2 h-4 w-4 text-primary/80" />Password</Label>
+                  <Label htmlFor="signupPassword" className="flex items-center text-sm font-medium text-slate-600 dark:text-slate-300">
+                    <KeyRound className="mr-2 h-4 w-4 text-slate-400" />
+                    Password
+                  </Label>
                   <Input
                     id="signupPassword"
                     type="password"
@@ -199,10 +223,13 @@ export default function LoginClientContent() {
                     placeholder="Create a password (min 6 characters)"
                     required
                     disabled={isLoading}
+                    className="modern-input"
                   />
                 </div>
-                 <p className="text-xs text-muted-foreground">Signing up as: <span className="font-semibold">{roleParam}</span>. </p>
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <p className="text-xs text-slate-400">
+                  Signing up as: <span className="font-semibold text-slate-700 dark:text-slate-300">{roleParam}</span>.
+                </p>
+                <Button type="submit" className="w-full h-11 rounded-xl btn-gradient">
                   {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
                   {isLoading ? 'Signing Up...' : 'Sign Up'}
                 </Button>
@@ -213,7 +240,7 @@ export default function LoginClientContent() {
         </CardContent>
         <CardFooter className="flex-col items-center gap-2">
           <Link href="/" passHref>
-            <Button variant="link" size="sm" className="text-xs mt-2" disabled={isLoading}>
+            <Button variant="outline" size="sm" className="text-xs">
               Back to Home
             </Button>
           </Link>

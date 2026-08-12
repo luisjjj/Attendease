@@ -13,15 +13,15 @@ interface AppShellProps {
 export function AppShell({ children, pageTitle }: AppShellProps) {
   return (
     <SidebarProvider defaultOpen={true}>
-      <div className="flex min-h-screen"> {/* Removed bg-secondary/50 */}
+      <div className="flex min-h-screen">
         <MainSidebar />
         <div className="flex flex-1 flex-col">
-          <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6 shadow-sm">
+          <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-gray-200/30 bg-white/60 backdrop-blur-md dark:bg-gray-900/60 dark:border-gray-700/30 shadow-sm">
             <div className="flex items-center gap-4">
               <div className="md:hidden">
-                 <SidebarTrigger />
+                <SidebarTrigger />
               </div>
-              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              <h1 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100">
                 {pageTitle}
               </h1>
             </div>

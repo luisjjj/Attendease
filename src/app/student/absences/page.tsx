@@ -1,278 +1,127 @@
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { AlertTriangle, CheckCircle, MessageSquareWarning, CalendarX2, Loader2, Plus } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { AppShell } from '@/components/layout/app-shell';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { useToast } from '@/hooks/use-toast';
+import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { CheckCircle, Loader2 } from 'lucide-react';
+import { AppShell } from '@/components/layout/app-shell';
 import { useAuth } from '@/providers/auth-provider';
-
-interface DbAbsence {
-  id: string;
-  student_id: string;
-  class_id: string;
-  date: string;
-  reason: string | null;
-  acknowledged: boolean;
-  absence_type: string;
-  classes?: { name: string } | null;
-}
+import { useToast } from '@/hooks/use-toast';
 
 export default function StudentAbsencesPage() {
-  const { currentUser, loading: authLoading } = useAuth();
+  const { currentUser } = useAuth();
   const supabase = createClient();
   const { toast } = useToast();
 
-  const [absences, setAbsences] = useState<DbAbsence[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [reportClassId, setReportClassId] = useState('');
-  const [reportReason, setReportReason] = useState('');
-  const [reportAbsenceType, setReportAbsenceType] = useState<'Full Day' | 'Partial Day - Late' | 'Partial Day - Left Early'>('Full Day');
-  const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
-  const [submitting, setSubmitting] = useState(false);
-
-  const loadAbsences = useCallback(async () => {
-    if (!currentUser?.email) return;
-
-    const { data: student } = await supabase
-      .from('students')
-      .select('id')
-      .eq('email', currentUser.email)
-      .single();
-
-    if (!student) { setLoading(false); return; }
-
-    const { data } = await supabase
-      .from('absence_notifications')
-      .select('*, classes(name)')
-      .eq('student_id', student.id)
-      .order('date', { ascending: false });
-
-    if (data) setAbsences(data);
-    setLoading(false);
-  }, [currentUser?.email]);
+  const [absencesData, setAbsencesData] = useState<any[]>([]);
+  const [reason, setReason] = useState('');
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
   useEffect(() => {
-    if (!authLoading) loadAbsences();
-  }, [authLoading, loadAbsences]);
+    if (!currentUser?.email) return;
 
-  const handleAcknowledge = async (absenceId: string) => {
-    const { error } = await supabase
-      .from('absence_notifications')
-      .update({ acknowledged: true })
-      .eq('id', absenceId);
+    const fetchAbsences = async () => {
+      const { data: absences } = await supabase
+        .from('absence_notifications')
+        .select('*')
+        .eq('student_id', currentUser.email)
+        .order('date', { ascending: false });
+      setAbsencesData(absences || []);
+    };
 
-    if (!error) {
-      setAbsences(prev =>
-        prev.map(a => a.id === absenceId ? { ...a, acknowledged: true } : a)
-      );
-      toast({
-        title: "Absence Acknowledged",
-        description: "You have successfully acknowledged the absence record.",
-        variant: "default",
-      });
+    fetchAbsences();
+  }, [currentUser?.email]);
+
+  const handleReport = async () => {
+    if (!currentUser?.email || !reason) return;
+    try {
+      await supabase
+        .from('absence_notifications')
+        .insert({
+          student_id: currentUser.email,
+          date: new Date().toISOString().split('T')[0],
+          reason,
+        });
+      setReason('');
+      setIsReportOpen(false);
+      toast({ title: "Absence Reported", description: "Your absence has been reported." });
+    } catch (e) {
+      toast({ title: "Error", description: "Failed to report absence.", variant: "destructive" });
     }
   };
 
-  const handleReportAbsence = async () => {
-    if (!currentUser?.email || !reportClassId) return;
-    setSubmitting(true);
-
-    const { data: student } = await supabase
-      .from('students')
-      .select('id')
-      .eq('email', currentUser.email)
-      .single();
-
-    if (!student) { setSubmitting(false); return; }
-
-    const { error } = await supabase
-      .from('absence_notifications')
-      .insert({
-        student_id: student.id,
-        class_id: reportClassId,
-        date: reportDate,
-        reason: reportReason || null,
-        absence_type: reportAbsenceType,
-        acknowledged: false,
-      });
-
-    if (!error) {
-      toast({
-        title: "Absence Reported",
-        description: "Your absence has been submitted for review.",
-        variant: "default",
-      });
-      setReportDialogOpen(false);
-      setReportClassId('');
-      setReportReason('');
-      setReportAbsenceType('Full Day');
-      setReportDate(new Date().toISOString().split('T')[0]);
-      await loadAbsences();
-    }
-    setSubmitting(false);
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString(undefined, {
-      year: 'numeric', month: 'long', day: 'numeric'
-    });
-  };
-
-  if (authLoading || loading) {
+  if (absencesData.length === 0) {
     return (
-      <AppShell pageTitle="My Absences">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <AppShell pageTitle="Absence Notifications">
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-16 w-16 animate-spin text-primary" />
         </div>
       </AppShell>
     );
   }
 
   return (
-    <AppShell pageTitle="My Absences">
-      <div className="space-y-6">
-        <div className="flex justify-end">
-          <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" /> Report Absence
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Report New Absence</DialogTitle>
-                <DialogDescription>
-                  Fill in the details below to report an absence.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Date</label>
-                  <Input
-                    type="date"
-                    value={reportDate}
-                    onChange={(e) => setReportDate(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Absence Type</label>
-                  <select
-                    value={reportAbsenceType}
-                    onChange={(e) => setReportAbsenceType(e.target.value as any)}
-                    className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-                  >
-                    <option value="Full Day">Full Day</option>
-                    <option value="Partial Day - Late">Partial Day - Late</option>
-                    <option value="Partial Day - Left Early">Partial Day - Left Early</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Reason (optional)</label>
-                  <Textarea
-                    placeholder="Describe the reason for your absence..."
-                    value={reportReason}
-                    onChange={(e) => setReportReason(e.target.value)}
-                  />
-                </div>
+    <AppShell pageTitle="Absence Notifications">
+      <div className="flex items-center justify-between mb-6">
+        <p className="text-slate-500">View absence notifications from the admin and report your own absences.</p>
+        <Dialog open={isReportOpen} onOpenChange={setIsReportOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2">
+              <Plus className="h-4 w-4" /> Report Absence
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Report Absence</DialogTitle>
+              <DialogDescription>Please provide a reason for your absence.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="reason" className="text-right">Reason</Label>
+                <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Enter reason for absence..." className="col-span-3" />
               </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setReportDialogOpen(false)}>Cancel</Button>
-                <Button onClick={handleReportAbsence} disabled={submitting}>
-                  {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Submit Report
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {absences.length > 0 ? (
-          absences.map((absence) => (
-            <Card key={absence.id} className={`shadow-md ${absence.acknowledged ? 'opacity-70' : ''}`}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xl flex items-center">
-                    {absence.acknowledged ? <CheckCircle className="h-6 w-6 mr-2 text-primary" /> : <AlertTriangle className="h-6 w-6 mr-2 text-accent" />}
-                    Absence for {absence.classes?.name || 'Unknown Class'}
-                  </CardTitle>
-                  <Badge variant={absence.acknowledged ? "secondary" : "default"} className={absence.acknowledged ? "" : "bg-accent text-accent-foreground"}>
-                    {absence.acknowledged ? 'Acknowledged' : 'Needs Acknowledgement'}
-                  </Badge>
-                </div>
-                <CardDescription>
-                  Date: {formatDate(absence.date)} | Type: {absence.absence_type}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {absence.reason && <p className="text-sm text-muted-foreground">Reason: {absence.reason}</p>}
-                {!absence.reason && <p className="text-sm text-muted-foreground italic">No reason provided.</p>}
-              </CardContent>
-              {!absence.acknowledged && (
-                <CardFooter>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button className="w-full sm:w-auto">
-                        <MessageSquareWarning className="mr-2 h-4 w-4" /> Acknowledge Absence
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Acknowledge Absence?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          By acknowledging this absence for {absence.classes?.name || 'this class'} on {formatDate(absence.date)}, you confirm you have seen this record.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleAcknowledge(absence.id)}>
-                          Confirm Acknowledgement
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </CardFooter>
-              )}
-            </Card>
-          ))
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>No Absences Recorded</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center">
-              <CalendarX2 className="h-24 w-24 text-primary/50 mx-auto mb-4" />
-              <p className="text-muted-foreground">Great job! You have no recorded absences. Keep up the excellent attendance!</p>
-            </CardContent>
-          </Card>
-        )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsReportOpen(false)}>Cancel</Button>
+              <Button type="submit" onClick={handleReport} disabled={!reason}>Submit Report</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
+
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Your Absence Notifications</CardTitle>
+          <CardDescription>Notifications and reports regarding your attendance.</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-6">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {absencesData.map(a => (
+                <TableRow key={a.id}>
+                  <TableCell>{a.date}</TableCell>
+                  <TableCell>{a.reason}</TableCell>
+                  <TableCell>
+                    <span className="text-xs text-muted-foreground">Pending</span>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </AppShell>
   );
 }

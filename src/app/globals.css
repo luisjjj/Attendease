@@ -4,92 +4,92 @@
 
 @layer base {
   :root {
-    --background: 30 20% 97%; /* Warm cream background */
-    --foreground: 340 30% 12%; /* Deep rose-charcoal for text */
+    --background: 30 20% 97%;
+    --foreground: 340 30% 12%;
 
-    --card: 0 0% 100%; /* Pure white cards */
-    --card-foreground: 340 30% 12%; /* Deep rose-charcoal */
+    --card: 0 0% 100%;
+    --card-foreground: 340 30% 12%;
 
-    --popover: 0 0% 100%; /* Pure white popovers */
-    --popover-foreground: 340 30% 12%; /* Deep rose-charcoal */
+    --popover: 0 0% 100%;
+    --popover-foreground: 340 30% 12%;
 
-    --primary: 340 70% 52%; /* Vibrant pink primary */
-    --primary-foreground: 0 0% 100%; /* White */
+    --primary: 340 70% 52%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 30 25% 90%; /* Warm cream secondary */
-    --secondary-foreground: 340 30% 25%; /* Darker rose for text */
+    --secondary: 30 25% 90%;
+    --secondary-foreground: 340 30% 25%;
 
-    --muted: 30 15% 94%; /* Soft cream muted */
-    --muted-foreground: 340 15% 45%; /* Muted rose gray */
+    --muted: 30 15% 94%;
+    --muted-foreground: 340 15% 45%;
 
-    --accent: 30 30% 88%; /* Warm cream accent */
-    --accent-foreground: 340 30% 20%; /* Dark rose */
+    --accent: 30 30% 88%;
+    --accent-foreground: 340 30% 20%;
 
-    --destructive: 0 72% 51%; /* Clear red */
-    --destructive-foreground: 0 0% 100%; /* White */
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 30 20% 88%; /* Cream border */
-    --input: 30 15% 94%; /* Light cream input */
-    --ring: 340 70% 52%; /* Pink focus ring */
+    --border: 30 20% 88%;
+    --input: 30 15% 94%;
+    --ring: 340 70% 52%;
 
     --radius: 1rem;
 
-    --chart-1: 340 70% 52%; /* Primary Pink */
-    --chart-2: 30 80% 55%; /* Warm Amber */
-    --chart-3: 340 55% 65%; /* Soft Rose */
-    --chart-4: 25 70% 50%; /* Terracotta */
-    --chart-5: 170 50% 45%; /* Sage */
+    --chart-1: 340 70% 52%;
+    --chart-2: 30 80% 55%;
+    --chart-3: 340 55% 65%;
+    --chart-4: 25 70% 50%;
+    --chart-5: 170 50% 45%;
 
-    --sidebar-background: 340 25% 15%; /* Deep rose sidebar */
-    --sidebar-foreground: 30 15% 88%; /* Light cream text */
-    --sidebar-primary: 340 65% 60%; /* Lighter pink for sidebar elements */
+    --sidebar-background: 340 25% 15%;
+    --sidebar-foreground: 30 15% 88%;
+    --sidebar-primary: 340 65% 60%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 340 40% 25%; /* Darker rose for hover/active */
+    --sidebar-accent: 340 40% 25%;
     --sidebar-accent-foreground: 30 15% 85%;
     --sidebar-border: 340 20% 22%;
     --sidebar-ring: 340 65% 60%;
   }
 
   .dark {
-    --background: 340 20% 8%; /* Deep rose-black */
-    --foreground: 30 15% 90%; /* Warm cream text */
+    --background: 340 20% 8%;
+    --foreground: 30 15% 90%;
 
-    --card: 340 15% 12%; /* Dark rose card */
-    --card-foreground: 30 15% 90%; /* Warm cream text */
+    --card: 340 15% 12%;
+    --card-foreground: 30 15% 90%;
 
-    --popover: 340 15% 12%; /* Dark rose popover */
-    --popover-foreground: 30 15% 90%; /* Warm cream text */
+    --popover: 340 15% 12%;
+    --popover-foreground: 30 15% 90%;
 
-    --primary: 340 65% 58%; /* Bright pink for dark mode */
-    --primary-foreground: 0 0% 100%; /* White */
+    --primary: 340 65% 58%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 340 15% 16%; /* Dark rose secondary */
-    --secondary-foreground: 30 15% 75%; /* Lighter cream text */
+    --secondary: 340 15% 16%;
+    --secondary-foreground: 30 15% 75%;
 
-    --muted: 340 15% 18%; /* Dark muted rose */
-    --muted-foreground: 30 15% 60%; /* Medium cream */
+    --muted: 340 15% 18%;
+    --muted-foreground: 30 15% 60%;
 
-    --accent: 30 20% 15%; /* Dark warm accent */
-    --accent-foreground: 30 15% 80%; /* Light cream */
+    --accent: 30 20% 15%;
+    --accent-foreground: 30 15% 80%;
 
-    --destructive: 0 65% 55%; /* Bright red for dark mode */
-    --destructive-foreground: 0 0% 100%; /* White */
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 340 15% 20%; /* Dark rose border */
-    --input: 340 15% 16%; /* Dark rose input */
-    --ring: 340 65% 65%; /* Lighter pink focus ring */
+    --border: 340 15% 20%;
+    --input: 340 15% 16%;
+    --ring: 340 65% 65%;
 
-    --chart-1: 340 65% 58%; /* Primary Pink (Dark) */
-    --chart-2: 30 70% 55%; /* Warm Amber (Dark) */
-    --chart-3: 340 50% 60%; /* Soft Rose (Dark) */
-    --chart-4: 25 65% 50%; /* Terracotta (Dark) */
-    --chart-5: 170 45% 45%; /* Sage (Dark) */
+    --chart-1: 340 65% 58%;
+    --chart-2: 30 70% 55%;
+    --chart-3: 340 50% 60%;
+    --chart-4: 25 65% 50%;
+    --chart-5: 170 45% 45%;
 
-    --sidebar-background: 340 20% 6%; /* Deepest rose sidebar */
-    --sidebar-foreground: 30 15% 88%; /* Cream text */
-    --sidebar-primary: 340 60% 65%; /* Lighter pink for sidebar */
+    --sidebar-background: 340 20% 6%;
+    --sidebar-foreground: 30 15% 88%;
+    --sidebar-primary: 340 60% 65%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 340 35% 20%; /* Darker rose hover/active */
+    --sidebar-accent: 340 35% 20%;
     --sidebar-accent-foreground: 30 15% 85%;
     --sidebar-border: 340 15% 14%;
     --sidebar-ring: 340 60% 65%;
@@ -100,7 +100,209 @@
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Smooth page transitions */
+  .page-transition-enter {
+    @apply animate-fade-in;
+  }
+
+  .page-transition-enter-visible {
+    @apply animate-scale-in;
+  }
+
+  /* Glassmorphism card */
+  .glass-card {
+    @apply bg-white/80 backdrop-blur-md border border-white/30 dark:bg-black/60 dark:border-white/10 dark:bg-black/40;
+  }
+
+  /* Glassmorphism stat card */
+  .glass-stat-card {
+    @apply bg-white/70 backdrop-blur-md border border-white/20 dark:bg-black/50 dark:border-white/10 dark:backdrop-blur-md;
+  }
+
+  /* Glow ring for focus states */
+  :focus-visible {
+    @apply ring-2 ring-ring ring-offset-2;
+  }
+
+  /* Smooth animations */
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slide-in-right {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.4s ease-out;
+  }
+
+  .animate-slide-in {
+    animation: slide-in 0.3s ease-out;
+  }
+
+  .animate-scale-in {
+    animation: scale-in 0.2s ease-out;
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.3s ease-out;
+  }
+
+  /* Card hover effects */
+  .hover-lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .hover-lift:hover {
+    @apply transform translate-y(-1px) shadow-lg;
+  }
+
+  /* Button gradient */
+  .btn-gradient {
+    @apply bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-lg shadow-pink-500/30 hover:shadow-pink-500/50 active:scale-95;
+  }
+
+  .btn-gradient-dark {
+    @apply bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 active:scale-95;
+  }
+
+  .btn-outline-gradient {
+    @apply border-gradient-to-r from-pink-500 to-rose-500 text-pink-600 hover:bg-pink-50/80 active:scale-95;
+  }
+
+  /* Card styles */
+  .stat-card {
+    @apply glass-card rounded-2xl p-5 hover-lift;
+  }
+
+  .section-card {
+    @apply glass-card rounded-2xl p-5 hover-lift;
+  }
+
+  .dark .glass-card {
+    @apply bg-black/60 backdrop-blur-md border-white/10;
+  }
+
+  .dark .stat-card {
+    @apply bg-black/60 backdrop-blur-md border-white/10;
+  }
+
+  /* Gradient border */
+  .border-gradient {
+    @apply border-gradient-to-br from-pink-400 to-rose-500;
+  }
+}
+
+@layer components {
+  /* Gradient button text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-pink-500 to-rose-500 bg-clip-text text-transparent;
+  }
+
+  /* Modern input styling */
+  .modern-input {
+    @apply bg-white/60 border border-white/20 dark:bg-black/40 dark:border-white/10 focus:ring-2 focus:ring-pink-500/50 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition-colors;
+  }
+
+  /* Dark mode modern input */
+  .dark .modern-input {
+    @apply bg-black/20 border-white/10 focus:ring-2 focus:ring-pink-500/30;
+  }
+
+  /* Table with hover */
+  .modern-table {
+    @apply w-full border-collapse;
+  }
+
+  .modern-table th {
+    @apply bg-pink-50/80 dark:bg-pink-900/40 text-foreground text-sm font-medium text-left px-4 py-3 border-b border-gray-200 dark:border-gray-700;
+  }
+
+  .modern-table td {
+    @apply px-4 py-3 text-sm border-b border-gray-200/50 dark:border-gray-700/50;
+  }
+
+  .modern-table tr:hover {
+    @apply bg-pink-50/30 dark:bg-pink-900/20;
+  }
+
+  .dark .modern-table tr:hover {
+    @apply bg-gray-800/30;
+  }
+
+  /* Badge styling */
+  .badge {
+    @apply px-3 py-1 text-xs font-medium rounded-full;
+  }
+
+  .badge-present {
+    @apply bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300;
+  }
+
+  .badge-absent {
+    @apply bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300;
+  }
+
+  .badge-late {
+    @apply bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300;
+  }
+
+  .badge-admin {
+    @apply bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300;
+  }
+
+  .badge-student {
+    @apply bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300;
+  }
+
+  /* Tooltip */
+  .tooltip-wrapper {
+    @apply relative;
+  }
+
+  .tooltip-content {
+    @apply absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 text-xs bg-gray-900 text-white rounded-lg shadow-lg whitespace-nowrap opacity-0 transition-opacity pointer-events-none z-50;
+  }
+
+  .tooltip-wrapper:hover .tooltip-content {
+    @apply opacity-100;
+  }
+
+  /* Modal animation */
+  .modal-enter {
+    @apply animate-slide-in;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    @apply animate-spin;
+  }
+
+  /* Smooth section transitions */
+  .section-enter {
+    @apply animate-slide-up;
   }
 }

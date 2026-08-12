@@ -24,7 +24,7 @@ export function MainSidebar() {
   const navItems = getNavItems(pathname);
 
   return (
-    <Sidebar collapsible="icon" className="border-r">
+    <Sidebar collapsible="icon" className="border-r border-slate-200/30 bg-slate-50/95 dark:bg-slate-900/95">
       <SidebarHeader className="p-4 flex items-center justify-between">
         <Logo />
         <div className="md:hidden">
@@ -40,10 +40,10 @@ export function MainSidebar() {
                 isActive={pathname.startsWith(item.href)}
                 tooltip={item.title}
                 className={cn(
-                  'justify-start',
+                  'justify-start transition-colors duration-150',
                   pathname.startsWith(item.href)
-                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                    : 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                    ? 'bg-accent-500/10 text-accent-600 dark:bg-accent-500/20'
+                    : 'hover:bg-accent-500/10 hover:text-accent-600 dark:hover:bg-accent-500/20 dark:hover:text-accent-400'
                 )}
               >
                 <Link href={item.href}>
@@ -55,32 +55,32 @@ export function MainSidebar() {
           ))}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter className="p-2 border-t">
+      <SidebarFooter className="p-2 border-t border-slate-200/30 dark:border-slate-700/30">
         <SidebarMenu>
-           <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                tooltip="Settings"
-                className="justify-start hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <Link href="/profile">
-                  <Settings className="h-5 w-5" />
-                  <span className="ml-3">Settings</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-             <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                tooltip="Logout"
-                className="justify-start hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <Link href="/logout">
-                  <LogOut className="h-5 w-5" />
-                  <span className="ml-3">Logout</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              tooltip="Settings"
+              className="justify-start transition-colors duration-150 hover:bg-accent-500/10 hover:text-accent-600 dark:hover:bg-accent-500/20"
+            >
+              <Link href="/profile">
+                <Settings className="h-5 w-5" />
+                <span className="ml-3">Settings</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              tooltip="Logout"
+              className="justify-start transition-colors duration-150 hover:bg-accent-500/10 hover:text-accent-600 dark:hover:bg-accent-500/20"
+            >
+              <Link href="/logout">
+                <LogOut className="h-5 w-5" />
+                <span className="ml-3">Logout</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
