@@ -76,3 +76,4 @@ firebase.json
 
 # TypeScript cache
 *.tsbuildinfo
+.vercel
