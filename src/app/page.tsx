@@ -23,7 +23,7 @@ export default function LandingPage() {
         </p>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl mb-12">
-          <Card className="flex flex-col h-full shadow-lg hover:shadow-xl transition-shadow duration-300 border-2 border-transparent hover:border-accent rounded-lg">
+          <Card className="flex flex-col h-full shadow-lg hover:shadow-xl transition-shadow duration-300 border-2 border-transparent hover:border-accent rounded-2xl">
             <CardHeader className="items-center pb-3 pt-6">
               <Users size={48} className="mb-4 text-accent" />
               <CardTitle className="text-2xl">Student Portal</CardTitle>
@@ -38,7 +38,7 @@ export default function LandingPage() {
             </CardContent>
           </Card>
 
-          <Card className="flex flex-col h-full shadow-lg hover:shadow-xl transition-shadow duration-300 border-2 border-transparent hover:border-primary rounded-lg">
+          <Card className="flex flex-col h-full shadow-lg hover:shadow-xl transition-shadow duration-300 border-2 border-transparent hover:border-primary rounded-2xl">
             <CardHeader className="items-center pb-3 pt-6">
               <ShieldCheck size={48} className="mb-4 text-primary" />
               <CardTitle className="text-2xl">Admin Portal</CardTitle>
@@ -54,7 +54,7 @@ export default function LandingPage() {
           </Card>
         </div>
 
-        <Card className="w-full max-w-3xl p-6 sm:p-8 bg-card shadow-xl rounded-lg">
+        <Card className="w-full max-w-3xl p-6 sm:p-8 bg-card shadow-xl rounded-2xl">
           <CardTitle className="text-2xl sm:text-3xl mb-6 text-center font-semibold">
             Key Features
           </CardTitle>
